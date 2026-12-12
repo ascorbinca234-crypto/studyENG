@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import {
   Bookmark,
   FileText,
+  Flame,
   Home,
   Layers,
   MessageSquare,
   SlidersHorizontal,
 } from 'lucide-react';
-import { NativeUpgrade, PhraseItem, Scenario, TabId } from './types';
+import { Category, NativeUpgrade, PhraseItem, Scenario, TabId } from './types';
 import { useAppStore } from './store/useAppStore';
 import { isAIConfigured, ExtractedPhrase } from './services/ai';
 import { HomeView } from './components/HomeView';
+import { GrindView } from './components/GrindView';
 import { RoleplayView } from './components/RoleplayView';
 import { PhrasesView } from './components/PhrasesView';
 import { ContentLabView } from './components/ContentLabView';
@@ -19,8 +21,9 @@ import { SettingsModal } from './components/SettingsModal';
 
 const NAV_ITEMS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'home', label: 'Старт', icon: <Home className="w-4 h-4" /> },
-  { id: 'roleplay', label: 'Ситуации', icon: <MessageSquare className="w-4 h-4" /> },
-  { id: 'phrases', label: 'Фразы', icon: <Layers className="w-4 h-4" /> },
+  { id: 'grind', label: 'Интенсив', icon: <Flame className="w-4 h-4" /> },
+  { id: 'phrases', label: 'Конструкции', icon: <Layers className="w-4 h-4" /> },
+  { id: 'roleplay', label: 'Диалоги', icon: <MessageSquare className="w-4 h-4" /> },
   { id: 'lab', label: 'Контент', icon: <FileText className="w-4 h-4" /> },
   { id: 'vault', label: 'Словарь', icon: <Bookmark className="w-4 h-4" /> },
 ];
@@ -29,6 +32,7 @@ export default function App() {
   const store = useAppStore();
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [activeScenario, setActiveScenario] = useState<Scenario | null>(null);
+  const [selectedTopic, setSelectedTopic] = useState<'all' | Category>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const aiEnabled = isAIConfigured(store.settings);
@@ -38,9 +42,14 @@ export default function App() {
     setActiveTab('roleplay');
   };
 
+  const handleOpenTopic = (category: Category) => {
+    setSelectedTopic(category);
+    setActiveTab('phrases');
+  };
+
   const handleSavePhraseItem = (p: PhraseItem) => {
     store.savePhrase({
-      phrase: p.phrase,
+      phrase: p.pattern || p.phrase,
       meaningRu: p.meaningRu,
       example: p.example,
       exampleRu: p.exampleRu,
@@ -71,15 +80,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B18] flex flex-col">
-      {/* Top Navigation Bar (Desktop & Tablet) */}
+      {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-[#FAF9F6]/85 backdrop-blur-md border-b border-[#ECE8E0]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
           <button
             onClick={() => {
               setActiveTab('home');
               setActiveScenario(null);
             }}
-            className="flex items-center gap-2.5 cursor-pointer"
+            className="flex items-center gap-2.5 cursor-pointer shrink-0"
           >
             <span className="w-7 h-7 rounded-lg bg-[#2F5D4A] text-white font-editorial text-lg font-semibold flex items-center justify-center">
               L
@@ -90,7 +99,7 @@ export default function App() {
           </button>
 
           {/* Desktop Tabs */}
-          <nav className="hidden md:flex items-center gap-1 bg-[#F2F0EA]/80 p-1 rounded-xl">
+          <nav className="hidden md:flex items-center gap-0.5 bg-[#F2F0EA]/80 p-1 rounded-xl">
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
@@ -100,7 +109,7 @@ export default function App() {
                     setActiveTab(item.id);
                     if (item.id !== 'roleplay') setActiveScenario(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 lg:px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     isActive
                       ? 'bg-white text-[#1C1B18] shadow-xs'
                       : 'text-[#6B6860] hover:text-[#1C1B18]'
@@ -118,7 +127,7 @@ export default function App() {
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-xl transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-xl transition-colors cursor-pointer shrink-0"
             title="Настройки и ИИ"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -138,10 +147,21 @@ export default function App() {
             speechRate={store.settings.speechRate}
             aiEnabled={aiEnabled}
             onStartScenario={handleStartScenario}
+            onOpenTopic={handleOpenTopic}
             onNavigate={(tab) => setActiveTab(tab)}
             onOpenSettings={() => setSettingsOpen(true)}
             isPhraseSaved={store.isPhraseSaved}
             onSavePhrase={handleSavePhraseItem}
+          />
+        )}
+
+        {activeTab === 'grind' && (
+          <GrindView
+            speechRate={store.settings.speechRate}
+            isPhraseSaved={store.isPhraseSaved}
+            onSavePhrase={handleSavePhraseItem}
+            onLogSession={store.logSession}
+            onStartScenario={handleStartScenario}
           />
         )}
 
@@ -159,6 +179,8 @@ export default function App() {
 
         {activeTab === 'phrases' && (
           <PhrasesView
+            key={selectedTopic}
+            initialCategory={selectedTopic}
             speechRate={store.settings.speechRate}
             isPhraseSaved={store.isPhraseSaved}
             onSavePhrase={handleSavePhraseItem}
@@ -188,8 +210,8 @@ export default function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-md border-t border-[#ECE8E0] px-2 py-1.5">
-        <div className="grid grid-cols-5 gap-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 backdrop-blur-md border-t border-[#ECE8E0] px-1.5 py-1.5">
+        <div className="grid grid-cols-6 gap-0.5">
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -199,12 +221,12 @@ export default function App() {
                   setActiveTab(item.id);
                   if (item.id !== 'roleplay') setActiveScenario(null);
                 }}
-                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer ${
                   isActive ? 'text-[#2F5D4A] bg-[#EDF4F0]/70' : 'text-[#7D786E]'
                 }`}
               >
                 {item.icon}
-                <span>{item.label}</span>
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
               </button>
             );
           })}

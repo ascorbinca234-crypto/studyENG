@@ -1,13 +1,13 @@
-export type Category = 'work' | 'life' | 'content';
+export type Category = 'science' | 'work' | 'life' | 'content';
 
-export type TabId = 'home' | 'roleplay' | 'phrases' | 'lab' | 'vault';
+export type TabId = 'home' | 'grind' | 'roleplay' | 'phrases' | 'lab' | 'vault';
 
 export type AIProvider = 'none' | 'gemini' | 'openai';
 
 export interface AppSettings {
   aiProvider: AIProvider;
   apiKey: string;
-  speechRate: number; // 0.8 or 1.0
+  speechRate: number; // 0.82 or 0.95
   showHintsByDefault: boolean;
 }
 
@@ -47,13 +47,16 @@ export interface Scenario {
 
 export interface PhraseItem {
   id: string;
-  phrase: string;
+  phrase: string; // Core phrase or construction title
+  pattern: string; // Reusable sentence frame with [slots]
+  whenToUseRu: string; // Exact real-life situation cue
   meaningRu: string;
   category: Category;
   vibe: string;
   insteadOf: string;
   example: string;
   exampleRu: string;
+  slotOptions?: string[]; // Quick drop-in fillers for interactive practice
   quizSentence: string; // Use ___ as blank
   quizAnswer: string;
   distractors: string[];

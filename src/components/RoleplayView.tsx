@@ -44,8 +44,9 @@ interface ChatMessage {
 
 const CATEGORY_LABELS: Record<'all' | Category, string> = {
   all: 'Все',
+  science: 'Наука и конференции',
+  life: 'Живое общение',
   work: 'Работа',
-  life: 'Жизнь и поездки',
   content: 'YouTube и общение',
 };
 
@@ -254,7 +255,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
 
         {/* Category Pills */}
         <div className="flex flex-wrap gap-2">
-          {(['all', 'work', 'life', 'content'] as const).map((cat) => (
+          {(['all', 'science', 'life', 'work', 'content'] as const).map((cat) => (
             <button
               key={cat}
               onClick={() => setFilter(cat)}

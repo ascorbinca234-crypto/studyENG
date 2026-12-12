@@ -7,6 +7,12 @@ export interface SampleText {
 
 export const SAMPLE_TEXTS: SampleText[] = [
   {
+    id: 'sample-science',
+    label: 'Доклад на конференции',
+    sourceType: 'Наука и конференции',
+    text: `What we found is that our lightweight model matches the baseline at a fraction of the cost. To put this in perspective, training takes 20 minutes instead of six hours. One limitation of our approach is small sample size, so we are currently running an external validation study. I'd love to dig into the details after the session!`,
+  },
+  {
     id: 'sample-slack',
     label: 'Рабочий Slack',
     sourceType: 'Переписка в команде',
@@ -20,8 +26,8 @@ export const SAMPLE_TEXTS: SampleText[] = [
   },
   {
     id: 'sample-series',
-    label: 'Диалог из сериала',
+    label: 'Живое общение',
     sourceType: 'Разговорная речь',
-    text: `Sorry I'm late — it completely slipped my mind that traffic gets crazy at six. No worries at all! Want to grab a quick bite before the movie? Yeah, I'm down, fair enough.`,
+    text: `I've been meaning to call you all week! Sorry I'm late — I see where you're coming from, though I think we should grab a quick bite first. No worries at all, yeah, I'm down!`,
   },
 ];

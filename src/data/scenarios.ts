@@ -1,6 +1,170 @@
 import { Scenario } from '../types';
 
 export const SCENARIOS: Scenario[] = [
+  // ==================== SCIENCE & CONFERENCES ====================
+  {
+    id: 'science-qa-tough-question',
+    title: 'Q&A после доклада на конференции',
+    subtitle: 'Из зала задают каверзный вопрос про выборку и ограничения твоего исследования.',
+    category: 'science',
+    durationMin: 3,
+    partnerName: 'Dr. Patel',
+    partnerRole: 'Audience / Reviewer',
+    contextRu:
+      'Ты только что закончил(а) выступление на международной конференции. В зале поднимают руку и спрашивают про условие, которое вы ещё не тестировали.',
+    systemPrompt:
+      'You are Dr. Patel, an engaged researcher in the audience at an international scientific conference asking constructive but sharp Q&A questions after the user presentation. Keep replies concise (1-2 sentences), realistic, and academic-conversational.',
+    steps: [
+      {
+        partnerLine:
+          'Thanks for the clear talk! Quick question: did you test how your approach behaves on noisy real-world data, not just clean benchmarks?',
+        partnerLineRu:
+          'Спасибо за понятный доклад! Короткий вопрос: вы проверяли, как ваш подход ведёт себя на шумных реальных данных, а не только на чистых бенчмарках?',
+        suggestions: [
+          {
+            text: 'Good question. We did not test noisy data yet, maybe we will do it later.',
+            tag: 'Просто (A2)',
+          },
+          {
+            text: "That's a great question — we haven't tested noisy field data yet, but our hypothesis is that the trend will hold.",
+            tag: 'Естественно (B1)',
+          },
+          {
+            text: "Great question! One limitation of our current study is clean data, so we're actually running a noisy benchmark next month.",
+            tag: 'Как носитель',
+          },
+        ],
+        nativeUpgrade: {
+          nativeWay:
+            "That's a great question — we haven't tested noisy field data yet, but our hypothesis is that the trend will hold.",
+          whyRu:
+            'Золотая конструкция для Q&A: признаёшь пробел без паники, сразу даёшь гипотезу и показываешь, что контролируешь тему.',
+        },
+      },
+      {
+        partnerLine:
+          'Makes sense! And roughly how much faster is your pipeline compared to the standard baseline?',
+        partnerLineRu:
+          'Логично! А примерно насколько быстрее ваш пайплайн по сравнению со стандартным бейзлайном?',
+        suggestions: [
+          {
+            text: 'It is much faster, about 5 times faster than the old method.',
+            tag: 'Просто (A2)',
+          },
+          {
+            text: 'To put this in perspective, our pipeline runs in 10 minutes instead of almost an hour.',
+            tag: 'Естественно (B1)',
+          },
+          {
+            text: 'What we found is a 5x speedup — to put this in perspective, a full run now fits inside a coffee break.',
+            tag: 'Как носитель',
+          },
+        ],
+        nativeUpgrade: {
+          nativeWay:
+            'To put this in perspective, our pipeline runs in 10 minutes instead of almost an hour.',
+          whyRu:
+            '«To put this in perspective» мгновенно делает цифры понятными и запоминающимися для всей аудитории.',
+        },
+      },
+      {
+        partnerLine:
+          'Very impressive. I have a few more specific questions about your loss function — do you have time to chat later?',
+        partnerLineRu:
+          'Очень впечатляет. У меня есть ещё пара детальных вопросов про вашу функцию потерь — будет время пообщаться позже?',
+        suggestions: [
+          {
+            text: 'Yes, sure, we can talk after the session.',
+            tag: 'Просто (A2)',
+          },
+          {
+            text: "I'd love to dig into that — let's catch up right after the session by the coffee stand!",
+            tag: 'Естественно (B1)',
+          },
+          {
+            text: "Absolutely, I'd love to dig into the details — feel free to find me at the poster hall during the break.",
+            tag: 'Как носитель',
+          },
+        ],
+        nativeUpgrade: {
+          nativeWay: "I'd love to dig into that — let's catch up right after the session!",
+          whyRu:
+            '«Dig into» (углубиться в детали) + «catch up» (пересечься) — идеальный живой академический нетворкинг.',
+        },
+      },
+    ],
+    closingLine: 'Awesome, see you by the coffee stand in 15 minutes!',
+    closingLineRu: 'Супер, увидимся у кофе-стенда через 15 минут!',
+  },
+  {
+    id: 'science-coffee-networking',
+    title: 'Нетворкинг на кофе-брейке конференции',
+    subtitle: 'Подходишь к спикеру после интересного доклада, чтобы познакомиться и обменяться контактами.',
+    category: 'science',
+    durationMin: 3,
+    partnerName: 'Elena',
+    partnerRole: 'Senior Researcher',
+    contextRu:
+      'Перерыв на кофе на конференции. Ты видишь спикера, чей доклад тебе реально понравился, и хочешь завязать живой разговор без неловкости.',
+    systemPrompt:
+      'You are Elena, a warm senior researcher getting coffee during a conference break. The user approaches you about your talk. Keep replies natural, friendly, 1-2 sentences.',
+    steps: [
+      {
+        partnerLine: 'Oh, hi there! Finally grabbing some coffee — how are you finding the conference so far?',
+        partnerLineRu: 'О, привет! Наконец-то добралась до кофе — как тебе конференция пока что?',
+        suggestions: [
+          {
+            text: 'Hi! It is very good. I liked your talk very much.',
+            tag: 'Просто (A2)',
+          },
+          {
+            text: 'Hi! Loving it so far — I really enjoyed your talk on data efficiency. How did you handle the smallest datasets?',
+            tag: 'Естественно (B1)',
+          },
+          {
+            text: 'Hey! Really enjoying it. What stood out to me in your talk was the ablation study — how did you set that up?',
+            tag: 'Как носитель',
+          },
+        ],
+        nativeUpgrade: {
+          nativeWay:
+            'I really enjoyed your talk on data efficiency — how did you handle the smallest datasets?',
+          whyRu:
+            'Комплимент + один конкретный вопрос сразу переводят разговор из «привет-привет» в живую профессиональную беседу.',
+        },
+      },
+      {
+        partnerLine:
+          'Thanks so much! We actually used heavy augmentation for the small subsets. What kind of research are you working on?',
+        partnerLineRu:
+          'Спасибо большое! Мы на самом деле использовали сильную аугментацию для малых подвыборок. А над каким исследованием ты работаешь?',
+        suggestions: [
+          {
+            text: 'I work on machine learning for biology. It is similar to your work.',
+            tag: 'Просто (A2)',
+          },
+          {
+            text: 'In short, we are working on faster models for biological data — what we found is that simpler architectures often generalize better.',
+            tag: 'Естественно (B1)',
+          },
+          {
+            text: 'Building on a similar problem, actually! We focus on low-resource scientific data — still figuring out the best validation setup.',
+            tag: 'Как носитель',
+          },
+        ],
+        nativeUpgrade: {
+          nativeWay:
+            'We are working on a similar problem — what we found is that simpler architectures often generalize better.',
+          whyRu:
+            'Короткий «elevator pitch» за 1 фразу: сразу понятно, чем ты занимаешься и что интересного уже нашёл.',
+        },
+      },
+    ],
+    closingLine: 'Oh, that sounds super relevant to our lab! Let us swap emails or LinkedIn so we stay in touch.',
+    closingLineRu: 'О, это звучит супер релевантно для нашей лабы! Давай обменяемся почтой или LinkedIn, чтобы оставаться на связи.',
+  },
+
+  // ==================== WORK ====================
   {
     id: 'slack-reschedule',
     title: 'Перенести созвон в Slack',
@@ -23,7 +187,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'Could we push it back by 30 minutes? I am just wrapping something up.',
-          whyRu: '«Push back» и «wrap up» — два главных рабочих глагола для переноса встреч. Звучит в разы живее, чем «move later / finish my work».',
+          whyRu: '«Push back» и «wrap up» — два главных рабочих глагола для переноса встреч.',
         },
       },
       {
@@ -36,7 +200,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: '3:30 works great for me — thanks for being flexible!',
-          whyRu: '«Works for me» — естественный способ сказать «мне подходит», а «thanks for being flexible» — короткий и тёплый способ поблагодарить за перенос.',
+          whyRu: '«Works for me» — естественный способ сказать «мне подходит».',
         },
       },
       {
@@ -49,7 +213,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'Nothing urgent — I will share my screen and walk you through it.',
-          whyRu: '«Walk you through it» значит «быстро провести тебя по деталям / показать по шагам». На рабочих созвонах используется постоянно.',
+          whyRu: '«Walk you through it» значит «быстро провести по деталям / показать по шагам».',
         },
       },
     ],
@@ -78,7 +242,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: "Sorry, you cut out for a second — I didn't catch that last part.",
-          whyRu: '«You cut out» / «you broke up» — точные фразы про пропадающий звук. «I didn\'t catch that» звучит намного мягче, чем школьное «repeat please».',
+          whyRu: '«You cut out» — точная фраза про пропадающий звук. «I didn\'t catch that» звучит намного мягче, чем школьное «repeat please».',
         },
       },
       {
@@ -91,26 +255,15 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'Got it, makes total sense. Just to be on the same page, do you need a draft or the final copy?',
-          whyRu: 'Связка «Makes total sense + Just to be on the same page» сразу показывает уверенный рабочий английский.',
-        },
-      },
-      {
-        partnerLine: 'A rough draft is totally fine! We can polish the details together on Friday.',
-        partnerLineRu: 'Черновика вполне хватит! Детали отполируем вместе в пятницу.',
-        suggestions: [
-          { text: 'Great, I will send it on Thursday.', tag: 'Просто (A2)' },
-          { text: 'Awesome, I will send a rough draft over by Thursday afternoon.', tag: 'Естественно (B1)' },
-          { text: 'Perfect, I will ping you in Slack as soon as it is ready.', tag: 'Как носитель' },
-        ],
-        nativeUpgrade: {
-          nativeWay: 'Perfect, I will ping you in Slack as soon as the draft is ready.',
-          whyRu: '«Ping you» — стандартное рабочее «напишу / маякну тебе».',
+          whyRu: 'Связка «Makes total sense + Just to be on the same page» сразу звучит как уверенный рабочий английский.',
         },
       },
     ],
-    closingLine: 'Amazing, thanks a ton! See you on Friday.',
-    closingLineRu: 'Супер, огромное спасибо! Увидимся в пятницу.',
+    closingLine: 'A rough draft is totally fine! Thanks a ton, see you Friday.',
+    closingLineRu: 'Черновика вполне хватит! Огромное спасибо, увидимся в пятницу.',
   },
+
+  // ==================== EVERYDAY LIFE ====================
   {
     id: 'coffee-wrong-order',
     title: 'Перепутали заказ в кофейне',
@@ -133,7 +286,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'Oh, sorry — I think I actually ordered an iced oat latte.',
-          whyRu: 'Слово «actually» смягчает поправку, и фраза звучит максимально дружелюбно, без резкого «this is wrong».',
+          whyRu: 'Слово «actually» смягчает поправку, и фраза звучит дружелюбно, без резкого «this is wrong».',
         },
       },
       {
@@ -146,7 +299,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: "No worries at all! No syrup, I'm good — thanks!",
-          whyRu: '«I\'m good» в кафе и магазинах значит «спасибо, больше ничего не нужно». Очень частая разговорная фраза.',
+          whyRu: '«I\'m good» в кафе и магазинах значит «спасибо, больше ничего не нужно».',
         },
       },
     ],
@@ -175,7 +328,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'Is there any chance we could switch to a quieter room?',
-          whyRu: '«Is there any chance...» — золотой стандарт вежливой просьбы в поездках. Почти всегда располагает людей помочь.',
+          whyRu: '«Is there any chance...» — золотой стандарт вежливой просьбы в поездках.',
         },
       },
       {
@@ -195,6 +348,8 @@ export const SCENARIOS: Scenario[] = [
     closingLine: 'My pleasure! Here are your new key cards — hope you get a great night of sleep.',
     closingLineRu: 'Пожалуйста! Вот новые ключ-карты — желаю отлично выспаться.',
   },
+
+  // ==================== CONTENT & SMALL TALK ====================
   {
     id: 'youtube-series-chat',
     title: 'Обсуждаем сериал / YouTube',
@@ -212,12 +367,12 @@ export const SCENARIOS: Scenario[] = [
         partnerLineRu: 'Слушай, я только досмотрел свой сериал и ищу что-то новое. Смотрел(а) что-нибудь классное в последнее время?',
         suggestions: [
           { text: 'Yes, I watched a very good sci-fi show. You should watch it.', tag: 'Просто (A2)' },
-          { text: 'Actually yes! I just got into a great sci-fi show — totally worth checking out.', tag: 'Естественно (B1)' },
+          { text: 'Actually yes! What really stood out to me was a new sci-fi thriller — totally worth checking out.', tag: 'Естественно (B1)' },
           { text: 'To be fair, I mostly watch YouTube essays lately, but I did binge a killer thriller last weekend.', tag: 'Как носитель' },
         ],
         nativeUpgrade: {
-          nativeWay: 'I just got into a great show — totally worth checking out.',
-          whyRu: '«Get into [something]» — подсесть / втянуться во что-то. «Worth checking out» — точно стоит глянуть.',
+          nativeWay: 'What really stood out to me was a new sci-fi thriller — totally worth checking out.',
+          whyRu: '«What really stood out to me was...» + «worth checking out» — готовая формула для любых рекомендаций.',
         },
       },
       {
@@ -230,7 +385,7 @@ export const SCENARIOS: Scenario[] = [
         ],
         nativeUpgrade: {
           nativeWay: 'A bit slow at first, but long story short, the plot twist completely hooked me.',
-          whyRu: '«Long story short» и «hooked me» (зацепило) — классика живых отзывов на фильмы, сериалы и видео.',
+          whyRu: '«Long story short» и «hooked me» (зацепило) — классика живых отзывов.',
         },
       },
     ],

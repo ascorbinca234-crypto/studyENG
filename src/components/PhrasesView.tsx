@@ -6,11 +6,12 @@ import {
   BookmarkCheck,
   CheckCircle2,
   RotateCcw,
+  Sparkles,
   Volume2,
   Zap,
 } from 'lucide-react';
 import { Category, PhraseItem } from '../types';
-import { CURATED_PHRASES } from '../data/phrases';
+import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
 import { speakEnglish } from '../services/speech';
 
 interface PhrasesViewProps {
@@ -18,24 +19,39 @@ interface PhrasesViewProps {
   isPhraseSaved: (phrase: string) => boolean;
   onSavePhrase: (p: PhraseItem) => void;
   onLogSession: (minutes?: number) => void;
+  initialCategory?: 'all' | Category;
 }
 
-const CAT_LABELS: Record<'all' | Category, string> = {
-  all: 'Все',
-  work: 'Работа',
-  life: 'Жизнь',
-  content: 'YouTube и сериалы',
-};
+const TOPICS: ('all' | Category)[] = ['all', 'science', 'life', 'work', 'content'];
+
+function renderPatternWithSlots(pattern: string) {
+  const parts = pattern.split(/(\[[^\]]+\])/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('[') && part.endsWith(']')) {
+      return (
+        <span
+          key={i}
+          className="inline-block bg-[#EDF4F0] text-[#2F5D4A] border border-[#CFE3D8] font-sans text-sm sm:text-base font-medium px-2 py-0.5 rounded-lg mx-0.5 align-baseline"
+        >
+          {part.slice(1, -1)}
+        </span>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
 
 export const PhrasesView: React.FC<PhrasesViewProps> = ({
   speechRate,
   isPhraseSaved,
   onSavePhrase,
   onLogSession,
+  initialCategory = 'all',
 }) => {
   const [mode, setMode] = useState<'cards' | 'quiz'>('cards');
-  const [category, setCategory] = useState<'all' | Category>('all');
+  const [category, setCategory] = useState<'all' | Category>(initialCategory);
   const [cardIndex, setCardIndex] = useState(0);
+  const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
 
   // Quiz state
   const [quizIndex, setQuizIndex] = useState(0);
@@ -51,9 +67,8 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   const safeIndex = cardIndex % filtered.length;
   const currentCard = filtered[safeIndex];
 
-  // Build 5-question quiz from filtered phrases
   const quizQuestions = useMemo(() => {
-    const slice = filtered.slice(0, Math.min(5, filtered.length));
+    const slice = filtered.slice(0, Math.min(6, filtered.length));
     return slice.map((item) => {
       const options = [item.quizAnswer, ...item.distractors].sort((a, b) => a.localeCompare(b));
       return { item, options };
@@ -63,10 +78,16 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   const handleCategoryChange = (next: 'all' | Category) => {
     setCategory(next);
     setCardIndex(0);
+    setSelectedSlotIdx(null);
     setQuizIndex(0);
     setSelectedOption(null);
     setScore(0);
     setQuizDone(false);
+  };
+
+  const handleCardStep = (delta: number) => {
+    setCardIndex((i) => (i + delta + filtered.length) % filtered.length);
+    setSelectedSlotIdx(null);
   };
 
   const handleQuizPick = (option: string) => {
@@ -75,7 +96,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     setSelectedOption(option);
     if (option === current.item.quizAnswer) {
       setScore((s) => s + 1);
-      speakEnglish(current.item.phrase, speechRate);
+      speakEnglish(current.item.example, speechRate);
     }
   };
 
@@ -96,13 +117,18 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     setQuizDone(false);
   };
 
+  const builtSentence =
+    currentCard?.slotOptions && selectedSlotIdx !== null
+      ? currentCard.pattern.replace(/\[[^\]]+\].*/, currentCard.slotOptions[selectedSlotIdx])
+      : null;
+
   return (
     <div className="space-y-6 pb-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Живые фразы</h1>
+          <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Готовые конструкции</h1>
           <p className="text-sm text-[#6B6860] mt-1">
-            Учим готовые связки из реальной речи, а не скучные одиночные слова.
+            Не одиночные слова, а рабочие шаблоны, которые можно сразу вставить в доклад, созвон или живой разговор.
           </p>
         </div>
 
@@ -114,7 +140,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
               mode === 'cards' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#6B6860] hover:text-[#1C1B18]'
             }`}
           >
-            Карточки
+            Конструктор
           </button>
           <button
             onClick={() => {
@@ -126,50 +152,108 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
             }`}
           >
             <Zap className="w-3.5 h-3.5 text-[#2F5D4A]" />
-            60-сек квиз
+            Быстрый тест
           </button>
         </div>
       </div>
 
-      {/* Category Filter */}
+      {/* Topic Filter Pills */}
       <div className="flex flex-wrap gap-2">
-        {(['all', 'work', 'life', 'content'] as const).map((cat) => (
-          <button
-            key={cat}
-            onClick={() => handleCategoryChange(cat)}
-            className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
-              category === cat
-                ? 'bg-[#1C1B18] text-white'
-                : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
-            }`}
-          >
-            {CAT_LABELS[cat]}
-          </button>
-        ))}
+        {TOPICS.map((cat) => {
+          const count =
+            cat === 'all' ? CURATED_PHRASES.length : CURATED_PHRASES.filter((p) => p.category === cat).length;
+          return (
+            <button
+              key={cat}
+              onClick={() => handleCategoryChange(cat)}
+              className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
+                category === cat
+                  ? 'bg-[#1C1B18] text-white'
+                  : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
+              }`}
+            >
+              {cat === 'all' ? 'Все темы' : CATEGORY_INFO[cat].label} ({count})
+            </button>
+          );
+        })}
       </div>
 
-      {/* CARDS MODE */}
+      {/* CARDS / CONSTRUCTOR MODE */}
       {mode === 'cards' && currentCard && (
         <div className="max-w-2xl mx-auto space-y-4">
-          <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(28,27,24,0.03)] space-y-6">
+          <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(28,27,24,0.03)] space-y-5">
             <div className="flex items-center justify-between text-xs text-[#6B6860]">
-              <span className="font-medium text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-1 rounded-md">
-                {currentCard.vibe}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={`font-medium px-2.5 py-1 rounded-md ${CATEGORY_INFO[currentCard.category].badgeClass}`}>
+                  {CATEGORY_INFO[currentCard.category].label}
+                </span>
+                <span className="hidden sm:inline text-[#7D786E]">• {currentCard.vibe}</span>
+              </div>
               <span>
                 {safeIndex + 1} / {filtered.length}
               </span>
             </div>
 
-            <div className="space-y-2 py-2">
-              <h2 className="font-editorial text-3xl sm:text-4xl font-medium text-[#1C1B18] leading-tight">
-                {currentCard.phrase}
-              </h2>
-              <p className="text-base font-medium text-[#2F5D4A]">{currentCard.meaningRu}</p>
+            {/* Situation Cue */}
+            <div className="text-xs font-medium text-[#6B6860] bg-[#FAF9F6] border border-[#EFECE6] rounded-xl px-3.5 py-2.5">
+              <span className="text-[#1C1B18] font-semibold">Когда применять:</span> {currentCard.whenToUseRu}
             </div>
 
-            <div className="space-y-3">
-              <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-4">
+            {/* Reusable Construction Formula */}
+            <div className="space-y-2 py-1">
+              <div className="text-[11px] uppercase tracking-wider text-[#9B968B]">
+                Рабочая конструкция
+              </div>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-medium text-[#1C1B18] leading-snug">
+                {renderPatternWithSlots(currentCard.pattern)}
+              </h2>
+              <p className="text-sm sm:text-[15px] font-medium text-[#2F5D4A]">{currentCard.meaningRu}</p>
+            </div>
+
+            {/* Interactive Slot Builder */}
+            {currentCard.slotOptions && currentCard.slotOptions.length > 0 && (
+              <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-[#1C1B18]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#2F5D4A]" />
+                  Примерь в живой фразе (нажми, чтобы послушать):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {currentCard.slotOptions.map((slot, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        setSelectedSlotIdx(idx);
+                        const full = currentCard.pattern.replace(/\[[^\]]+\].*/, slot);
+                        speakEnglish(full, speechRate);
+                      }}
+                      className={`text-left text-xs px-3 py-1.5 rounded-xl border transition-all cursor-pointer ${
+                        selectedSlotIdx === idx
+                          ? 'bg-[#EDF4F0] border-[#2F5D4A] text-[#1F4233] font-medium'
+                          : 'bg-white border-[#E5E1D8] text-[#5A574F] hover:border-[#2F5D4A]/40'
+                      }`}
+                    >
+                      + {slot}
+                    </button>
+                  ))}
+                </div>
+                {builtSentence && (
+                  <div className="pt-2 border-t border-[#EAE7E1] flex items-center justify-between gap-2">
+                    <p className="text-sm text-[#1C1B18] font-medium">“{builtSentence}”</p>
+                    <button
+                      onClick={() => speakEnglish(builtSentence, speechRate)}
+                      className="p-1.5 rounded-lg text-[#2F5D4A] hover:bg-[#EDF4F0] cursor-pointer shrink-0"
+                      title="Озвучить собранную фразу"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Contrast & Example */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3.5">
                 <div className="text-[11px] uppercase tracking-wider text-[#9B968B] mb-1">
                   Вместо «школьного»
                 </div>
@@ -178,34 +262,32 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-4 space-y-1">
+              <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3.5 space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase tracking-wider text-[#9B968B]">
-                    Как звучит в жизни
+                    Готовый пример
                   </span>
                   <button
                     onClick={() => speakEnglish(currentCard.example, speechRate)}
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#2F5D4A] hover:underline cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
-                    Пример
+                    Слушать
                   </button>
                 </div>
-                <p className="text-sm sm:text-[15px] text-[#1C1B18] leading-relaxed">
-                  {currentCard.example}
-                </p>
+                <p className="text-sm text-[#1C1B18] leading-relaxed">{currentCard.example}</p>
                 <p className="text-xs text-[#6B6860]">{currentCard.exampleRu}</p>
               </div>
             </div>
 
             {/* Card Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
-                onClick={() => speakEnglish(currentCard.phrase, speechRate)}
+                onClick={() => speakEnglish(currentCard.example, speechRate)}
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#1C1B18] bg-[#F5F3EE] hover:bg-[#EAE7E1] px-4 py-2.5 rounded-xl transition-colors cursor-pointer"
               >
                 <Volume2 className="w-4 h-4 text-[#2F5D4A]" />
-                Послушать
+                Послушать пример
               </button>
 
               <button
@@ -223,7 +305,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Bookmark className="w-4 h-4" /> Хочу использовать
+                    <Bookmark className="w-4 h-4" /> Забрать в словарь
                   </>
                 )}
               </button>
@@ -233,17 +315,17 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
           {/* Navigation */}
           <div className="flex items-center justify-between">
             <button
-              onClick={() => setCardIndex((i) => (i - 1 + filtered.length) % filtered.length)}
+              onClick={() => handleCardStep(-1)}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6B6860] hover:text-[#1C1B18] px-3 py-2 rounded-xl hover:bg-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Назад
             </button>
             <button
-              onClick={() => setCardIndex((i) => (i + 1) % filtered.length)}
+              onClick={() => handleCardStep(1)}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1C1B18] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-4 py-2 rounded-xl transition-colors cursor-pointer"
             >
-              Следующая
+              Следующая конструкция
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -262,7 +344,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                 Готово! {score} из {quizQuestions.length}
               </h2>
               <p className="text-sm text-[#6B6860] max-w-md mx-auto">
-                Даже 1 минута такого мини-квиза закрепляет фразы в памяти лучше, чем час зубрёжки списков. +2 минуты в твой спокойный прогресс.
+                Конструкции закреплены в контексте. +2 минуты в твой прогресс.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
                 <button
@@ -276,7 +358,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   onClick={() => setMode('cards')}
                   className="text-sm font-medium text-[#6B6860] hover:text-[#1C1B18] px-4 py-2.5 rounded-xl cursor-pointer"
                 >
-                  К карточкам
+                  К конструктору
                 </button>
               </div>
             </div>
@@ -284,7 +366,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
             quizQuestions[quizIndex] && (
               <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 space-y-6">
                 <div className="flex items-center justify-between text-xs text-[#6B6860]">
-                  <span>Вставь естественную фразу</span>
+                  <span>{CATEGORY_INFO[quizQuestions[quizIndex].item.category].label}</span>
                   <span>
                     Вопрос {quizIndex + 1} / {quizQuestions.length}
                   </span>
@@ -295,7 +377,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                     {quizQuestions[quizIndex].item.quizSentence}
                   </p>
                   <p className="text-xs text-[#6B6860]">
-                    Подсказка по смыслу: {quizQuestions[quizIndex].item.meaningRu}
+                    Ситуация: {quizQuestions[quizIndex].item.whenToUseRu}
                   </p>
                 </div>
 
@@ -304,8 +386,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                     const isPicked = selectedOption === opt;
                     const isCorrect = opt === quizQuestions[quizIndex].item.quizAnswer;
 
-                    let style =
-                      'bg-[#FAF9F6] hover:bg-[#F2F0EA] border-[#E8E4DC] text-[#1C1B18]';
+                    let style = 'bg-[#FAF9F6] hover:bg-[#F2F0EA] border-[#E8E4DC] text-[#1C1B18]';
                     if (selectedOption) {
                       if (isCorrect) {
                         style = 'bg-[#EDF4F0] border-[#2F5D4A] text-[#1F4233] font-medium';
@@ -333,7 +414,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   <div className="flex items-center justify-between pt-2 border-t border-[#F2F0EA]">
                     <div className="text-xs text-[#6B6860]">
                       {selectedOption === quizQuestions[quizIndex].item.quizAnswer
-                        ? 'В точку! Именно так говорят носители.'
+                        ? 'В точку! Именно так говорят в реальной речи.'
                         : `Правильный вариант: «${quizQuestions[quizIndex].item.quizAnswer}»`}
                     </div>
                     <button

@@ -6,12 +6,14 @@ import {
   Briefcase,
   Coffee,
   Compass,
+  Flame,
+  GraduationCap,
   Play,
   Sparkles,
   Volume2,
 } from 'lucide-react';
 import { Category, PhraseItem, Scenario, TabId } from '../types';
-import { CURATED_PHRASES } from '../data/phrases';
+import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
 import { SCENARIOS } from '../data/scenarios';
 import { speakEnglish } from '../services/speech';
 
@@ -22,28 +24,18 @@ interface HomeViewProps {
   speechRate: number;
   aiEnabled: boolean;
   onStartScenario: (scenario: Scenario) => void;
+  onOpenTopic: (category: Category) => void;
   onNavigate: (tab: TabId) => void;
   onOpenSettings: () => void;
   isPhraseSaved: (phrase: string) => boolean;
   onSavePhrase: (p: PhraseItem) => void;
 }
 
-const CATEGORY_META: Record<Category, { label: string; desc: string; icon: React.ReactNode }> = {
-  work: {
-    label: 'Работа и созвоны',
-    desc: 'Slack, Zoom, перенос дедлайнов',
-    icon: <Briefcase className="w-4 h-4 text-[#2F5D4A]" />,
-  },
-  life: {
-    label: 'Жизнь и поездки',
-    desc: 'Кофейни, отели, живой small talk',
-    icon: <Coffee className="w-4 h-4 text-[#2F5D4A]" />,
-  },
-  content: {
-    label: 'YouTube и сериалы',
-    desc: 'Фразы из видео, подкастов и статей',
-    icon: <Compass className="w-4 h-4 text-[#2F5D4A]" />,
-  },
+const TOPIC_ICONS: Record<Category, React.ReactNode> = {
+  science: <GraduationCap className="w-4 h-4 text-[#3B4B7C]" />,
+  life: <Coffee className="w-4 h-4 text-[#7D5A1C]" />,
+  work: <Briefcase className="w-4 h-4 text-[#2F5D4A]" />,
+  content: <Compass className="w-4 h-4 text-[#6A456D]" />,
 };
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -53,12 +45,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
   speechRate,
   aiEnabled,
   onStartScenario,
+  onOpenTopic,
   onNavigate,
   onOpenSettings,
   isPhraseSaved,
   onSavePhrase,
 }) => {
-  // Deterministic daily pick so it feels fresh without jumping around on every render
   const dailyIndex = useMemo(() => {
     const day = Math.floor(Date.now() / 86400000);
     return day % SCENARIOS.length;
@@ -93,103 +85,116 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <h1 className="font-editorial text-3xl sm:text-4xl font-medium tracking-tight text-[#1C1B18]">
-          Никаких часовых уроков.
+          Хоть 2 минуты, хоть полчаса.
           <br />
-          <span className="text-[#6B6860]">Просто две минуты живого английского.</span>
+          <span className="text-[#6B6860]">Готовые конструкции для реальной жизни и науки.</span>
         </h1>
       </header>
 
-      {/* Hero Zero-Friction Card */}
-      <section className="bg-white border border-[#EAE7E1] rounded-2xl p-6 sm:p-8 shadow-[0_2px_12px_rgba(28,27,24,0.03)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-lg">
-            <div className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#2F5D4A]">
-              Быстрый старт • ~2 минуты
+      {/* Dual Hero: Quick 2-Min Start + Deep Grind Mode */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white border border-[#EAE7E1] rounded-2xl p-6 shadow-[0_2px_12px_rgba(28,27,24,0.03)] flex flex-col justify-between gap-5">
+          <div className="space-y-2">
+            <div className="text-xs font-medium uppercase tracking-wider text-[#2F5D4A]">
+              Нет сил • ~2 минуты
             </div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-[#1C1B18] tracking-tight">
+            <h2 className="text-xl font-semibold text-[#1C1B18] tracking-tight">
               У меня есть 2 минуты
             </h2>
-            <p className="text-sm sm:text-[15px] text-[#6B6860] leading-relaxed">
-              Сразу откроем короткую ситуацию из работы или жизни — можно отвечать голосом, текстом или выбирать подсказку. Без оценок и духоты.
+            <p className="text-sm text-[#6B6860] leading-relaxed">
+              Сразу залетаем в короткий живой диалог — отвечаешь голосом или текстом и получаешь апгрейд от носителя.
             </p>
           </div>
-
-          <div className="flex flex-col gap-2.5 shrink-0">
+          <div className="space-y-2">
             <button
               onClick={() => onStartScenario(featuredScenario)}
-              className="inline-flex items-center justify-center gap-2.5 bg-[#2F5D4A] hover:bg-[#254C3C] text-white font-medium text-sm sm:text-[15px] px-6 py-3.5 rounded-xl shadow-xs transition-all cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 bg-[#2F5D4A] hover:bg-[#254C3C] text-white font-medium text-sm px-5 py-3 rounded-xl transition-all cursor-pointer"
             >
               <Play className="w-4 h-4 fill-current" />
-              Начать: {featuredScenario.title}
+              {featuredScenario.title}
             </button>
             <button
               onClick={handleQuickStart}
-              className="text-xs font-medium text-[#6B6860] hover:text-[#1C1B18] py-1 transition-colors cursor-pointer"
+              className="w-full text-xs font-medium text-[#6B6860] hover:text-[#1C1B18] py-1 transition-colors cursor-pointer"
             >
-              Или подкинь случайную ситуацию →
+              Случайная ситуация →
             </button>
           </div>
         </div>
+
+        <div className="bg-[#1C1B18] text-white rounded-2xl p-6 shadow-[0_2px_12px_rgba(28,27,24,0.08)] flex flex-col justify-between gap-5">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[#A8D5BE]">
+              <Flame className="w-3.5 h-3.5" />
+              Есть настрой • 10–30 мин / Безлимит
+            </div>
+            <h2 className="text-xl font-semibold tracking-tight">
+              Режим Интенсива
+            </h2>
+            <p className="text-sm text-white/75 leading-relaxed">
+              Длительная прокачка по выбранной теме: конструкции → быстрый тест → перевод вслух с микрофоном по кругу, пока не устанешь.
+            </p>
+          </div>
+          <button
+            onClick={() => onNavigate('grind')}
+            className="w-full inline-flex items-center justify-center gap-2 bg-white hover:bg-[#F2F0EA] text-[#1C1B18] font-medium text-sm px-5 py-3 rounded-xl transition-all cursor-pointer"
+          >
+            Запустить длительную сессию
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
       </section>
 
-      {/* Three Pillars */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <button
-          onClick={() => onNavigate('roleplay')}
-          className="group text-left bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] rounded-2xl p-5 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-0.5 rounded-md">
-              Диалоги
-            </span>
-            <ArrowRight className="w-4 h-4 text-[#9B968B] group-hover:text-[#1C1B18] group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <h3 className="font-semibold text-[#1C1B18] mb-1">Спаси ситуацию</h3>
-          <p className="text-xs text-[#6B6860] leading-relaxed">
-            Короткие мини-ролёвки на 3–4 реплики с апгрейдом «как сказал бы носитель».
-          </p>
-        </button>
-
-        <button
-          onClick={() => onNavigate('phrases')}
-          className="group text-left bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] rounded-2xl p-5 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-[#7D5A1C] bg-[#FDF8EE] px-2.5 py-0.5 rounded-md">
-              60 секунд
-            </span>
-            <ArrowRight className="w-4 h-4 text-[#9B968B] group-hover:text-[#1C1B18] group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <h3 className="font-semibold text-[#1C1B18] mb-1">Живые фразы</h3>
-          <p className="text-xs text-[#6B6860] leading-relaxed">
-            Разговорные связки вместо скучных слов + быстрый квиз без зубрёжки.
-          </p>
-        </button>
-
-        <button
-          onClick={() => onNavigate('lab')}
-          className="group text-left bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] rounded-2xl p-5 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-[#464F73] bg-[#F0F2FA] px-2.5 py-0.5 rounded-md">
-              Твой контент
-            </span>
-            <ArrowRight className="w-4 h-4 text-[#9B968B] group-hover:text-[#1C1B18] group-hover:translate-x-0.5 transition-all" />
-          </div>
-          <h3 className="font-semibold text-[#1C1B18] mb-1">Из моего контента</h3>
-          <p className="text-xs text-[#6B6860] leading-relaxed">
-            Вставь кусок Slack, статьи или субтитров YouTube — вытащим полезные фразы.
-          </p>
-        </button>
+      {/* Topics Grid */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-[#1C1B18]">Разделы с готовыми конструкциями</h3>
+          <button
+            onClick={() => onNavigate('phrases')}
+            className="text-xs font-medium text-[#2F5D4A] hover:underline cursor-pointer"
+          >
+            Все конструкции →
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(['science', 'life', 'work', 'content'] as Category[]).map((cat) => {
+            const info = CATEGORY_INFO[cat];
+            const count = CURATED_PHRASES.filter((p) => p.category === cat).length;
+            return (
+              <button
+                key={cat}
+                onClick={() => onOpenTopic(cat)}
+                className="group flex items-start gap-3.5 text-left bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] rounded-2xl p-4.5 transition-all cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-xl bg-[#FAF9F6] border border-[#EAE7E1] flex items-center justify-center shrink-0 mt-0.5">
+                  {TOPIC_ICONS[cat]}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#1C1B18] group-hover:text-[#2F5D4A] transition-colors">
+                      {info.label}
+                    </span>
+                    <span className="text-[11px] text-[#7D786E]">{count} шаблонов</span>
+                  </div>
+                  <div className="text-xs text-[#6B6860] mt-1 leading-relaxed">
+                    {info.description}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Phrase of the Moment */}
+      {/* Featured Construction */}
       <section className="bg-white border border-[#EAE7E1] rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[#6B6860]">Фраза дня • {featuredPhrase.vibe}</span>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="text-xs font-medium text-[#6B6860]">
+            Конструкция дня • {CATEGORY_INFO[featuredPhrase.category].label}
+          </span>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => speakEnglish(`${featuredPhrase.phrase}. ${featuredPhrase.example}`, speechRate)}
+              onClick={() => speakEnglish(featuredPhrase.example, speechRate)}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-[#F5F3EE] hover:bg-[#EAE7E1] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
             >
               <Volume2 className="w-3.5 h-3.5" />
@@ -212,7 +217,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <div className="space-y-1.5">
           <div className="font-editorial text-2xl font-medium text-[#1C1B18]">
-            “{featuredPhrase.phrase}”
+            {featuredPhrase.pattern}
           </div>
           <div className="text-sm font-medium text-[#2F5D4A]">{featuredPhrase.meaningRu}</div>
         </div>
@@ -220,43 +225,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3.5">
             <div className="text-[11px] uppercase tracking-wider text-[#9B968B] mb-1">
-              Вместо учебникового
+              Когда применять
             </div>
-            <div className="text-sm text-[#6B6860] line-through decoration-[#CFCAC0]">
-              {featuredPhrase.insteadOf}
-            </div>
+            <div className="text-sm text-[#1C1B18]">{featuredPhrase.whenToUseRu}</div>
           </div>
           <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3.5">
-            <div className="text-[11px] uppercase tracking-wider text-[#9B968B] mb-1">В реальной речи</div>
+            <div className="text-[11px] uppercase tracking-wider text-[#9B968B] mb-1">Пример в речи</div>
             <div className="text-sm text-[#1C1B18]">{featuredPhrase.example}</div>
             <div className="text-xs text-[#6B6860] mt-1">{featuredPhrase.exampleRu}</div>
           </div>
-        </div>
-      </section>
-
-      {/* Scenarios by Topic */}
-      <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-[#1C1B18]">Выбрать по настроению</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {(['work', 'life', 'content'] as Category[]).map((cat) => {
-            const meta = CATEGORY_META[cat];
-            const firstScenario = SCENARIOS.find((s) => s.category === cat);
-            return (
-              <button
-                key={cat}
-                onClick={() => (firstScenario ? onStartScenario(firstScenario) : onNavigate('roleplay'))}
-                className="flex items-start gap-3 text-left bg-[#F5F3EE]/70 hover:bg-white border border-transparent hover:border-[#EAE7E1] rounded-xl p-4 transition-all cursor-pointer"
-              >
-                <div className="w-8 h-8 rounded-lg bg-white border border-[#EAE7E1] flex items-center justify-center shrink-0 mt-0.5">
-                  {meta.icon}
-                </div>
-                <div>
-                  <div className="text-sm font-medium text-[#1C1B18]">{meta.label}</div>
-                  <div className="text-xs text-[#6B6860] mt-0.5">{meta.desc}</div>
-                </div>
-              </button>
-            );
-          })}
         </div>
       </section>
     </div>
