@@ -1,0 +1,9 @@
+{
+  "name": "Lumen English",
+  "short_name": "Lumen",
+  "description": "Живой английский по 2 минуты в день",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6"
+}
