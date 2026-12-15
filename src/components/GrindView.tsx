@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Category, PhraseItem, Scenario, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
+import { CORE_GROUPS } from '../data/corePhrases';
 import { SCENARIOS } from '../data/scenarios';
 import {
   formatCardStatusBadge,
@@ -51,7 +52,7 @@ interface DrillTask {
   options?: string[];
 }
 
-const TOPICS: ('all' | Category)[] = ['all', 'science', 'life', 'work', 'content'];
+const TOPICS: ('all' | Category)[] = ['all', 'core', 'science', 'life', 'work', 'content'];
 const DURATIONS: { value: DurationChoice; label: string; sub: string }[] = [
   { value: 10, label: '10 мин', sub: 'Бодрый спринт' },
   { value: 20, label: '20 мин', sub: 'Оптимальный блок' },
@@ -106,7 +107,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
   onLogSession,
   onStartScenario,
 }) => {
-  const [topic, setTopic] = useState<'all' | Category>('all');
+  const [topic, setTopic] = useState<'all' | Category>('core');
+  const [coreGroup, setCoreGroup] = useState<string>('all');
   const [durationMin, setDurationMin] = useState<DurationChoice>(20);
   const [useSRSOrder, setUseSRSOrder] = useState(true);
 
@@ -127,10 +129,14 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
 
-  const pool = useMemo(
-    () => (topic === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === topic)),
-    [topic]
-  );
+  const pool = useMemo(() => {
+    const byTopic =
+      topic === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === topic);
+    if (topic === 'core' && coreGroup !== 'all') {
+      return byTopic.filter((p) => p.group === coreGroup);
+    }
+    return byTopic;
+  }, [topic, coreGroup]);
 
   // Live timer
   useEffect(() => {
@@ -265,7 +271,10 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 return (
                   <button
                     key={t}
-                    onClick={() => setTopic(t)}
+                    onClick={() => {
+                      setTopic(t);
+                      setCoreGroup('all');
+                    }}
                     className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                       selected
                         ? 'bg-[#EDF4F0]/70 border-[#2F5D4A] ring-1 ring-[#2F5D4A]/20'
@@ -290,6 +299,41 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 );
               })}
             </div>
+
+            {topic === 'core' && (
+              <div className="pt-2 space-y-2">
+                <div className="text-[11px] font-medium text-[#6B6860]">
+                  Уточнить блок внутри «Разговорного клея» (или качать все 90):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCoreGroup('all')}
+                    className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      coreGroup === 'all'
+                        ? 'bg-[#2F5D4A] text-white'
+                        : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                    }`}
+                  >
+                    Все 90 фраз
+                  </button>
+                  {CORE_GROUPS.map((grp) => (
+                    <button
+                      type="button"
+                      key={grp}
+                      onClick={() => setCoreGroup(grp)}
+                      className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                        coreGroup === grp
+                          ? 'bg-[#2F5D4A] text-white'
+                          : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                      }`}
+                    >
+                      {grp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 2. Duration */}
@@ -318,6 +362,41 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 );
               })}
             </div>
+
+            {topic === 'core' && (
+              <div className="pt-2 space-y-2">
+                <div className="text-[11px] font-medium text-[#6B6860]">
+                  Уточнить блок внутри «Разговорного клея» (или качать все 90):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCoreGroup('all')}
+                    className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                      coreGroup === 'all'
+                        ? 'bg-[#2F5D4A] text-white'
+                        : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                    }`}
+                  >
+                    Все 90 фраз
+                  </button>
+                  {CORE_GROUPS.map((grp) => (
+                    <button
+                      type="button"
+                      key={grp}
+                      onClick={() => setCoreGroup(grp)}
+                      className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                        coreGroup === grp
+                          ? 'bg-[#2F5D4A] text-white'
+                          : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                      }`}
+                    >
+                      {grp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 3. Smart SRS Toggle */}

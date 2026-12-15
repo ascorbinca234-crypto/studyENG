@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Category, PhraseItem, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
+import { CORE_GROUPS } from '../data/corePhrases';
 import { formatCardStatusBadge, previewIntervalLabel } from '../services/srs';
 import { speakEnglish } from '../services/speech';
 
@@ -25,7 +26,7 @@ interface PhrasesViewProps {
   initialCategory?: 'all' | Category;
 }
 
-const TOPICS: ('all' | Category)[] = ['all', 'science', 'life', 'work', 'content'];
+const TOPICS: ('all' | Category)[] = ['all', 'core', 'science', 'life', 'work', 'content'];
 
 const BADGE_STYLES: Record<'muted' | 'amber' | 'sage' | 'indigo', string> = {
   muted: 'bg-[#F5F3EE] text-[#6B6860]',
@@ -62,6 +63,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
 }) => {
   const [mode, setMode] = useState<'cards' | 'quiz'>('cards');
   const [category, setCategory] = useState<'all' | Category>(initialCategory);
+  const [coreGroup, setCoreGroup] = useState<string>('all');
   const [cardIndex, setCardIndex] = useState(0);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
 
@@ -71,10 +73,14 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   const [score, setScore] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
 
-  const filtered = useMemo(
-    () => (category === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === category)),
-    [category]
-  );
+  const filtered = useMemo(() => {
+    const byCat =
+      category === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === category);
+    if (category === 'core' && coreGroup !== 'all') {
+      return byCat.filter((p) => p.group === coreGroup);
+    }
+    return byCat;
+  }, [category, coreGroup]);
 
   const safeIndex = cardIndex % filtered.length;
   const currentCard = filtered[safeIndex];
@@ -89,6 +95,17 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
 
   const handleCategoryChange = (next: 'all' | Category) => {
     setCategory(next);
+    setCoreGroup('all');
+    setCardIndex(0);
+    setSelectedSlotIdx(null);
+    setQuizIndex(0);
+    setSelectedOption(null);
+    setScore(0);
+    setQuizDone(false);
+  };
+
+  const handleCoreGroupChange = (nextGroup: string) => {
+    setCoreGroup(nextGroup);
     setCardIndex(0);
     setSelectedSlotIdx(null);
     setQuizIndex(0);
@@ -182,24 +199,55 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
       </div>
 
       {/* Topic Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        {TOPICS.map((cat) => {
-          const count =
-            cat === 'all' ? CURATED_PHRASES.length : CURATED_PHRASES.filter((p) => p.category === cat).length;
-          return (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap gap-2">
+          {TOPICS.map((cat) => {
+            const count =
+              cat === 'all' ? CURATED_PHRASES.length : CURATED_PHRASES.filter((p) => p.category === cat).length;
+            return (
+              <button
+                key={cat}
+                onClick={() => handleCategoryChange(cat)}
+                className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
+                  category === cat
+                    ? 'bg-[#1C1B18] text-white'
+                    : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
+                }`}
+              >
+                {cat === 'all' ? 'Все темы' : CATEGORY_INFO[cat].label} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 10 Sub-block Filter for Core Conversation */}
+        {category === 'core' && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
             <button
-              key={cat}
-              onClick={() => handleCategoryChange(cat)}
-              className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
-                category === cat
-                  ? 'bg-[#1C1B18] text-white'
-                  : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
+              onClick={() => handleCoreGroupChange('all')}
+              className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                coreGroup === 'all'
+                  ? 'bg-[#2F5D4A] text-white'
+                  : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
               }`}
             >
-              {cat === 'all' ? 'Все темы' : CATEGORY_INFO[cat].label} ({count})
+              Все 10 блоков (90)
             </button>
-          );
-        })}
+            {CORE_GROUPS.map((grp) => (
+              <button
+                key={grp}
+                onClick={() => handleCoreGroupChange(grp)}
+                className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                  coreGroup === grp
+                    ? 'bg-[#2F5D4A] text-white'
+                    : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                }`}
+              >
+                {grp}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* CARDS / CONSTRUCTOR MODE */}

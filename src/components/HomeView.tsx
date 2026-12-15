@@ -9,6 +9,7 @@ import {
   Compass,
   Flame,
   GraduationCap,
+  Layers,
   Play,
   Sparkles,
   Volume2,
@@ -40,6 +41,7 @@ interface HomeViewProps {
 }
 
 const TOPIC_ICONS: Record<Category, React.ReactNode> = {
+  core: <Layers className="w-4 h-4 text-[#1F4233]" />,
   science: <GraduationCap className="w-4 h-4 text-[#3B4B7C]" />,
   life: <Coffee className="w-4 h-4 text-[#7D5A1C]" />,
   work: <Briefcase className="w-4 h-4 text-[#2F5D4A]" />,
@@ -214,7 +216,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {(['science', 'life', 'work', 'content'] as Category[]).map((cat) => {
+          {(['core', 'science', 'life', 'work', 'content'] as Category[]).map((cat) => {
             const info = CATEGORY_INFO[cat];
             const count = CURATED_PHRASES.filter((p) => p.category === cat).length;
             return (

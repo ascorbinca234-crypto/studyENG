@@ -1,9 +1,16 @@
 import { Category, PhraseItem } from '../types';
+import { CORE_CONVERSATION_PHRASES } from './corePhrases';
 
 export const CATEGORY_INFO: Record<
   Category,
   { label: string; shortLabel: string; description: string; badgeClass: string }
 > = {
+  core: {
+    label: 'Разговорный клей',
+    shortLabel: 'Клей (90)',
+    description: '90 универсальных фраз в 10 блоках: паузы, реакции, мнение, спор, просьбы и прощание',
+    badgeClass: 'text-[#1F4233] bg-[#E6F1EC]',
+  },
   science: {
     label: 'Наука и конференции',
     shortLabel: 'Наука',
@@ -30,7 +37,7 @@ export const CATEGORY_INFO: Record<
   },
 };
 
-export const CURATED_PHRASES: PhraseItem[] = [
+const BASE_PHRASES: PhraseItem[] = [
   // ==================== SCIENCE & CONFERENCES ====================
   {
     id: 's-what-we-found',
@@ -499,3 +506,5 @@ export const CURATED_PHRASES: PhraseItem[] = [
     distractors: ['it opens up', 'it comes off'],
   },
 ];
+
+export const CURATED_PHRASES: PhraseItem[] = [...CORE_CONVERSATION_PHRASES, ...BASE_PHRASES];

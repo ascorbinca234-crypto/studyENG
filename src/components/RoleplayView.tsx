@@ -44,6 +44,7 @@ interface ChatMessage {
 
 const CATEGORY_LABELS: Record<'all' | Category, string> = {
   all: 'Все',
+  core: 'Разговорный клей',
   science: 'Наука и конференции',
   life: 'Живое общение',
   work: 'Работа',

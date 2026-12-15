@@ -1,4 +1,4 @@
-export type Category = 'science' | 'work' | 'life' | 'content';
+export type Category = 'core' | 'science' | 'work' | 'life' | 'content';
 
 export type TabId = 'home' | 'grind' | 'roleplay' | 'phrases' | 'lab' | 'vault';
 
@@ -52,6 +52,7 @@ export interface PhraseItem {
   whenToUseRu: string; // Exact real-life situation cue
   meaningRu: string;
   category: Category;
+  group?: string; // Optional sub-section label (e.g. for Core Conversation 10 blocks)
   vibe: string;
   insteadOf: string;
   example: string;
