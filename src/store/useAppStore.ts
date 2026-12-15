@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
-import { AppSettings, SavedPhrase, SessionLog } from '../types';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { AppSettings, SavedPhrase, SessionLog, SRSCardState, SRSRating } from '../types';
+import { CURATED_PHRASES } from '../data/phrases';
+import { computeNextSRSState, getMasteryLevel } from '../services/srs';
 
 const KEYS = {
   vault: 'lumen_english_vault_v1',
   settings: 'lumen_english_settings_v1',
   logs: 'lumen_english_logs_v1',
+  srs: 'lumen_english_srs_v1',
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -72,6 +75,15 @@ export function useAppStore() {
     }
   });
 
+  const [srsMap, setSrsMap] = useState<Record<string, SRSCardState>>(() => {
+    try {
+      const raw = localStorage.getItem(KEYS.srs);
+      return raw ? (JSON.parse(raw) as Record<string, SRSCardState>) : {};
+    } catch {
+      return {};
+    }
+  });
+
   useEffect(() => {
     try {
       localStorage.setItem(KEYS.vault, JSON.stringify(vault));
@@ -95,6 +107,21 @@ export function useAppStore() {
       // ignore
     }
   }, [logs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEYS.srs, JSON.stringify(srsMap));
+    } catch {
+      // ignore
+    }
+  }, [srsMap]);
+
+  const recordSRSReview = useCallback((itemId: string, rating: SRSRating) => {
+    setSrsMap((prev) => ({
+      ...prev,
+      [itemId]: computeNextSRSState(prev[itemId], itemId, rating),
+    }));
+  }, []);
 
   const savePhrase = useCallback(
     (item: Omit<SavedPhrase, 'id' | 'addedAt' | 'status'>) => {
@@ -152,10 +179,37 @@ export function useAppStore() {
   const totalMinutes = logs.reduce((acc, l) => acc + l.minutes, 0);
   const activePhrasesCount = vault.filter((p) => p.status === 'active').length;
 
+  const srsStats = useMemo(() => {
+    const now = Date.now();
+    let due = 0;
+    let learning = 0;
+    let mastered = 0;
+    let unseen = 0;
+
+    for (const p of CURATED_PHRASES) {
+      const level = getMasteryLevel(srsMap[p.id], now);
+      if (level === 'due') due++;
+      else if (level === 'mastered') mastered++;
+      else if (level === 'learning') learning++;
+      else unseen++;
+    }
+
+    return {
+      due,
+      learning,
+      mastered,
+      unseen,
+      total: CURATED_PHRASES.length,
+    };
+  }, [srsMap]);
+
   return {
     vault,
     settings,
     setSettings,
+    srsMap,
+    srsStats,
+    recordSRSReview,
     savePhrase,
     togglePhraseStatus,
     removePhrase,

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
+  Brain,
   CheckCircle2,
   Clock,
   Eye,
@@ -15,9 +16,15 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import { Category, PhraseItem, Scenario } from '../types';
+import { Category, PhraseItem, Scenario, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
 import { SCENARIOS } from '../data/scenarios';
+import {
+  formatCardStatusBadge,
+  getMasteryLevel,
+  previewIntervalLabel,
+  prioritizeItemsBySRS,
+} from '../services/srs';
 import {
   isSpeechRecognitionSupported,
   speakEnglish,
@@ -27,6 +34,8 @@ import {
 
 interface GrindViewProps {
   speechRate: number;
+  srsMap: Record<string, SRSCardState>;
+  onRecordSRSReview: (itemId: string, rating: SRSRating) => void;
   isPhraseSaved: (phrase: string) => boolean;
   onSavePhrase: (p: PhraseItem) => void;
   onLogSession: (minutes?: number) => void;
@@ -56,14 +65,26 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function buildQueue(items: PhraseItem[]): DrillTask[] {
-  const shuffled = [...items].sort(() => Math.random() - 0.5);
+function buildSmartQueue(
+  items: PhraseItem[],
+  srsMap: Record<string, SRSCardState>,
+  useSRSOrder: boolean
+): DrillTask[] {
+  const ordered = useSRSOrder
+    ? prioritizeItemsBySRS(items, srsMap)
+    : [...items].sort(() => Math.random() - 0.5);
+
+  const now = Date.now();
   const queue: DrillTask[] = [];
-  // Interleave in chunks of 3: Study -> Quiz -> Active Recall
-  for (let i = 0; i < shuffled.length; i += 3) {
-    const batch = shuffled.slice(i, i + 3);
+
+  for (let i = 0; i < ordered.length; i += 3) {
+    const batch = ordered.slice(i, i + 3);
+    // Only show Stage 1 (Study) for brand-new items; already-seen items jump straight to active drills!
     for (const item of batch) {
-      queue.push({ kind: 'study', item });
+      const level = getMasteryLevel(srsMap[item.id], now);
+      if (level === 'new') {
+        queue.push({ kind: 'study', item });
+      }
     }
     for (const item of batch) {
       const options = [item.quizAnswer, ...item.distractors].sort(() => Math.random() - 0.5);
@@ -78,13 +99,16 @@ function buildQueue(items: PhraseItem[]): DrillTask[] {
 
 export const GrindView: React.FC<GrindViewProps> = ({
   speechRate,
+  srsMap,
+  onRecordSRSReview,
   isPhraseSaved,
   onSavePhrase,
   onLogSession,
   onStartScenario,
 }) => {
-  const [topic, setTopic] = useState<'all' | Category>('science');
+  const [topic, setTopic] = useState<'all' | Category>('all');
   const [durationMin, setDurationMin] = useState<DurationChoice>(20);
+  const [useSRSOrder, setUseSRSOrder] = useState(true);
 
   // Session runtime state
   const [phase, setPhase] = useState<'setup' | 'active' | 'summary'>('setup');
@@ -94,6 +118,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const [taskIdx, setTaskIdx] = useState(0);
   const [completedCount, setCompletedCount] = useState(0);
   const [repeatCount, setRepeatCount] = useState(0);
+  const [reviewedCount, setReviewedCount] = useState(0);
 
   // Per-task interactive state
   const [quizPick, setQuizPick] = useState<string | null>(null);
@@ -114,7 +139,6 @@ export const GrindView: React.FC<GrindViewProps> = ({
       setElapsedSec((prev) => {
         const next = prev + 1;
         if (durationMin > 0 && next >= durationMin * 60) {
-          // Time target reached — finish gracefully
           setPhase('summary');
           onLogSession(durationMin);
         }
@@ -137,12 +161,13 @@ export const GrindView: React.FC<GrindViewProps> = ({
   };
 
   const startSession = () => {
-    const initialQueue = buildQueue(pool);
+    const initialQueue = buildSmartQueue(pool, srsMap, useSRSOrder);
     setQueue(initialQueue);
     setTaskIdx(0);
     setElapsedSec(0);
     setCompletedCount(0);
     setRepeatCount(0);
+    setReviewedCount(0);
     setPaused(false);
     resetTaskUI();
     setPhase('active');
@@ -166,18 +191,22 @@ export const GrindView: React.FC<GrindViewProps> = ({
       let nextQueue = [...prev];
       if (requeueItem) {
         setRepeatCount((r) => r + 1);
-        // Insert a recall drill 3 steps later for spaced reinforcement
         const insertAt = Math.min(taskIdx + 4, nextQueue.length);
         nextQueue.splice(insertAt, 0, { kind: 'recall', item: requeueItem });
       }
-      // If approaching end of queue, append a fresh shuffled cycle so user can grind forever
       if (taskIdx + 2 >= nextQueue.length) {
-        nextQueue = [...nextQueue, ...buildQueue(pool)];
+        nextQueue = [...nextQueue, ...buildSmartQueue(pool, srsMap, useSRSOrder)];
       }
       return nextQueue;
     });
 
     setTaskIdx((i) => i + 1);
+  };
+
+  const handleRecallRate = (item: PhraseItem, rating: SRSRating) => {
+    onRecordSRSReview(item.id, rating);
+    setReviewedCount((c) => c + 1);
+    advanceTask(rating === 'again' ? item : undefined);
   };
 
   const toggleMic = () => {
@@ -199,18 +228,19 @@ export const GrindView: React.FC<GrindViewProps> = ({
 
   // ==================== SETUP SCREEN ====================
   if (phase === 'setup') {
+    const now = Date.now();
     return (
       <div className="space-y-6 pb-6">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5D4A] bg-[#EDF4F0] px-3 py-1 rounded-full mb-3">
             <Flame className="w-3.5 h-3.5" />
-            Длительные занятия • Глубокая прокачка
+            Длительные занятия • Умное повторение (SRS)
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-medium text-[#1C1B18]">
             Режим Интенсива
           </h1>
           <p className="text-sm text-[#6B6860] mt-1.5 max-w-2xl leading-relaxed">
-            Когда есть настрой реально поработать. Выбирай тему и таймер — приложение само будет чередовать разбор конструкций, ситуативные тесты и активный перевод вслух, чтобы мозг не залипал.
+            Алгоритм интервального повторения сам поднимает наверх то, что пора освежить сегодня, и подмешивает новые конструкции. Уже знакомые карточки сразу идут в активную практику без лишнего чтения.
           </p>
         </div>
 
@@ -223,8 +253,15 @@ export const GrindView: React.FC<GrindViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {TOPICS.map((t) => {
                 const selected = topic === t;
-                const count =
-                  t === 'all' ? CURATED_PHRASES.length : CURATED_PHRASES.filter((p) => p.category === t).length;
+                const itemsInTopic =
+                  t === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === t);
+                const dueInTopic = itemsInTopic.filter(
+                  (p) => getMasteryLevel(srsMap[p.id], now) === 'due'
+                ).length;
+                const newInTopic = itemsInTopic.filter(
+                  (p) => getMasteryLevel(srsMap[p.id], now) === 'new'
+                ).length;
+
                 return (
                   <button
                     key={t}
@@ -239,13 +276,16 @@ export const GrindView: React.FC<GrindViewProps> = ({
                       <span className="text-sm font-semibold text-[#1C1B18]">
                         {t === 'all' ? 'Всё подряд (микс)' : CATEGORY_INFO[t].label}
                       </span>
-                      <span className="text-[11px] text-[#6B6860]">{count}</span>
+                      <span className="text-[11px] text-[#6B6860]">{itemsInTopic.length}</span>
                     </div>
-                    <p className="text-xs text-[#6B6860] mt-1 line-clamp-2">
-                      {t === 'all'
-                        ? 'Наука, работа, живое общение и контент вперемешку'
-                        : CATEGORY_INFO[t].description}
-                    </p>
+                    <div className="flex items-center gap-2 mt-1.5 text-[11px]">
+                      {dueInTopic > 0 && (
+                        <span className="font-medium text-[#7D5A1C] bg-[#FDF8EE] px-2 py-0.5 rounded-md">
+                          К повтору: {dueInTopic}
+                        </span>
+                      )}
+                      <span className="text-[#6B6860]">Новых: {newInTopic}</span>
+                    </div>
                   </button>
                 );
               })}
@@ -255,7 +295,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
           {/* 2. Duration */}
           <div className="space-y-3">
             <label className="text-xs font-semibold uppercase tracking-wider text-[#6B6860] block">
-              2. Сколько ебашим?
+              2. Сколько занимаемся?
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {DURATIONS.map((d) => {
@@ -280,11 +320,33 @@ export const GrindView: React.FC<GrindViewProps> = ({
             </div>
           </div>
 
-          {/* Cycle preview */}
-          <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="text-xs text-[#6B6860] space-y-1">
-              <div className="font-semibold text-[#1C1B18]">Как устроен круг (повторяется до конца таймера):</div>
-              <div>1. Разбор конструкции → 2. Быстрый тест в контексте → 3. Активный перевод вслух с микрофоном</div>
+          {/* 3. Smart SRS Toggle */}
+          <label className="flex items-center justify-between gap-4 bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-4 cursor-pointer">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-white border border-[#EAE7E1] flex items-center justify-center shrink-0 mt-0.5">
+                <Brain className="w-4 h-4 text-[#2F5D4A]" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-[#1C1B18]">
+                  Умный порядок повторения (SRS)
+                </div>
+                <div className="text-xs text-[#6B6860] mt-0.5">
+                  Сначала забытые и карточки к повтору сегодня, затем новые, затем закрепление.
+                </div>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={useSRSOrder}
+              onChange={(e) => setUseSRSOrder(e.target.checked)}
+              className="w-4 h-4 accent-[#2F5D4A] cursor-pointer shrink-0"
+            />
+          </label>
+
+          {/* Start CTA */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+            <div className="text-xs text-[#6B6860]">
+              Новые: Разбор → Тест → Перевод вслух. Повторение: сразу Тест → Перевод вслух.
             </div>
             <button
               onClick={startSession}
@@ -313,11 +375,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="font-editorial text-3xl font-medium text-[#1C1B18]">
-              Мощная сессия!
-            </h2>
+            <h2 className="font-editorial text-3xl font-medium text-[#1C1B18]">Мощная сессия!</h2>
             <p className="text-sm text-[#6B6860]">
-              Прогресс сохранён. Ты реально прогнал(а) живые конструкции через память и речь.
+              Интервалы повторения обновлены: алгоритм сам напомнит, когда освежить каждую конструкцию.
             </p>
           </div>
 
@@ -327,8 +387,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
               <div className="text-[11px] text-[#6B6860]">В фокусе</div>
             </div>
             <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-3.5">
-              <div className="text-xl font-semibold text-[#2F5D4A]">{completedCount}</div>
-              <div className="text-[11px] text-[#6B6860]">Заданий</div>
+              <div className="text-xl font-semibold text-[#2F5D4A]">{reviewedCount || completedCount}</div>
+              <div className="text-[11px] text-[#6B6860]">Оценено в SRS</div>
             </div>
             <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-3.5">
               <div className="text-xl font-semibold text-[#7D5A1C]">{repeatCount}</div>
@@ -363,8 +423,11 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const remainingSec = durationMin > 0 ? Math.max(0, durationMin * 60 - elapsedSec) : elapsedSec;
   const progressPct = durationMin > 0 ? Math.min(100, (elapsedSec / (durationMin * 60)) * 100) : 100;
 
+  const cardState = srsMap[currentTask.item.id];
+  const srsBadge = formatCardStatusBadge(cardState);
+
   const stageMeta: Record<DrillKind, { label: string; color: string }> = {
-    study: { label: 'Этап 1 • Конструкция', color: 'text-[#3B4B7C] bg-[#EEF1FA]' },
+    study: { label: 'Этап 1 • Новая конструкция', color: 'text-[#3B4B7C] bg-[#EEF1FA]' },
     quiz: { label: 'Этап 2 • Реакция в контексте', color: 'text-[#7D5A1C] bg-[#FDF8EE]' },
     recall: { label: 'Этап 3 • Скажи сам(а) на английском', color: 'text-[#2F5D4A] bg-[#EDF4F0]' },
   };
@@ -414,13 +477,16 @@ export const GrindView: React.FC<GrindViewProps> = ({
 
       {/* Active Drill Card */}
       <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(28,27,24,0.03)] space-y-6">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className={`text-xs font-medium px-3 py-1 rounded-full ${stageMeta[currentTask.kind].color}`}>
             {stageMeta[currentTask.kind].label}
           </span>
-          <span className="text-xs text-[#7D786E]">
-            {CATEGORY_INFO[currentTask.item.category].shortLabel}
-          </span>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-[#7D786E]">{CATEGORY_INFO[currentTask.item.category].shortLabel}</span>
+            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#F5F3EE] text-[#5A574F]">
+              {srsBadge.label}
+            </span>
+          </div>
         </div>
 
         {/* STAGE 1: STUDY CONSTRUCTION */}
@@ -459,10 +525,10 @@ export const GrindView: React.FC<GrindViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
                 onClick={() => onSavePhrase(currentTask.item)}
-                disabled={isPhraseSaved(currentTask.item.phrase)}
+                disabled={isPhraseSaved(currentTask.item.pattern)}
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-[#F5F3EE] px-3.5 py-2.5 rounded-xl cursor-pointer disabled:opacity-60"
               >
-                {isPhraseSaved(currentTask.item.phrase) ? (
+                {isPhraseSaved(currentTask.item.pattern) ? (
                   <>
                     <BookmarkCheck className="w-3.5 h-3.5 text-[#2F5D4A]" /> В словаре
                   </>
@@ -477,7 +543,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 onClick={() => advanceTask()}
                 className="inline-flex items-center gap-1.5 text-sm font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-5 py-2.5 rounded-xl cursor-pointer"
               >
-                Запомнил(а), дальше
+                Понял(а), к практике
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -510,7 +576,11 @@ export const GrindView: React.FC<GrindViewProps> = ({
                     disabled={Boolean(quizPick)}
                     onClick={() => {
                       setQuizPick(opt);
-                      if (correct) speakEnglish(currentTask.item.example, speechRate);
+                      if (correct) {
+                        speakEnglish(currentTask.item.example, speechRate);
+                      } else {
+                        onRecordSRSReview(currentTask.item.id, 'again');
+                      }
                     }}
                     className={`w-full text-left text-sm sm:text-[15px] border rounded-xl px-4 py-3.5 transition-all cursor-pointer ${cls}`}
                   >
@@ -525,7 +595,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 <span className="text-xs text-[#6B6860]">
                   {quizPick === currentTask.item.quizAnswer
                     ? 'Отлично, конструкция села!'
-                    : `Верно: «${currentTask.item.quizAnswer}» — подкину ещё раз чуть позже.`}
+                    : `Верно: «${currentTask.item.quizAnswer}» — SRS запланировал повтор.`}
                 </span>
                 <button
                   onClick={() =>
@@ -541,7 +611,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
           </div>
         )}
 
-        {/* STAGE 3: ACTIVE RECALL (SPEAK OR TYPE) */}
+        {/* STAGE 3: ACTIVE RECALL + 3-TIER SRS RATING */}
         {currentTask.kind === 'recall' && (
           <div className="space-y-5">
             <div className="space-y-2">
@@ -586,18 +656,18 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 className="w-full inline-flex items-center justify-center gap-2 text-sm font-medium bg-[#1C1B18] hover:bg-[#33312C] text-white py-3 rounded-xl cursor-pointer"
               >
                 <Eye className="w-4 h-4" />
-                Показать вариант носителя
+                Проверить себя
               </button>
             ) : (
               <div className="space-y-4">
                 <div className="bg-[#FDF8EE] border border-[#EFE2C6] rounded-2xl p-4 space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#7D5A1C]">
                       Конструкция: {currentTask.item.pattern}
                     </span>
                     <button
                       onClick={() => speakEnglish(currentTask.item.example, speechRate)}
-                      className="text-[#7D5A1C] hover:text-[#523A10] cursor-pointer"
+                      className="text-[#7D5A1C] hover:text-[#523A10] cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -607,19 +677,42 @@ export const GrindView: React.FC<GrindViewProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    onClick={() => advanceTask(currentTask.item)}
-                    className="text-xs sm:text-sm font-medium bg-[#FAF9F6] hover:bg-[#F2F0EA] border border-[#E5E1D8] text-[#5A574F] py-3 rounded-xl cursor-pointer"
-                  >
-                    Сложно — повторить позже
-                  </button>
-                  <button
-                    onClick={() => advanceTask()}
-                    className="text-xs sm:text-sm font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white py-3 rounded-xl cursor-pointer"
-                  >
-                    Сказал(а) уверенно →
-                  </button>
+                {/* 3-Tier SM-2 SRS Rating Buttons */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] text-[#7D786E] text-center">
+                    Насколько легко вспомнил(а)? Алгоритм подстроит следующий повтор:
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={() => handleRecallRate(currentTask.item, 'again')}
+                      className="flex flex-col items-center justify-center bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200 text-rose-900 py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <span className="text-xs sm:text-sm font-semibold">Снова</span>
+                      <span className="text-[11px] opacity-75">
+                        {previewIntervalLabel(cardState, currentTask.item.id, 'again')}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => handleRecallRate(currentTask.item, 'good')}
+                      className="flex flex-col items-center justify-center bg-[#EDF4F0] hover:bg-[#DFECE4] border border-[#C6DFD1] text-[#1F4233] py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <span className="text-xs sm:text-sm font-semibold">Вспомнил</span>
+                      <span className="text-[11px] opacity-80">
+                        {previewIntervalLabel(cardState, currentTask.item.id, 'good')}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => handleRecallRate(currentTask.item, 'easy')}
+                      className="flex flex-col items-center justify-center bg-[#2F5D4A] hover:bg-[#254C3C] text-white py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                    >
+                      <span className="text-xs sm:text-sm font-semibold">На автомате</span>
+                      <span className="text-[11px] text-white/80">
+                        {previewIntervalLabel(cardState, currentTask.item.id, 'easy')}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}

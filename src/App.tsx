@@ -117,6 +117,11 @@ export default function App() {
                 >
                   {item.icon}
                   {item.label}
+                  {item.id === 'grind' && store.srsStats.due > 0 && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-[#FDF8EE] text-[#7D5A1C] ml-0.5">
+                      {store.srsStats.due}
+                    </span>
+                  )}
                   {item.id === 'vault' && store.vault.length > 0 && (
                     <span className="text-[10px] text-[#7D786E] ml-0.5">{store.vault.length}</span>
                   )}
@@ -144,6 +149,7 @@ export default function App() {
             todayMinutes={store.todayLog.minutes}
             activePhrasesCount={store.activePhrasesCount}
             vaultCount={store.vault.length}
+            srsStats={store.srsStats}
             speechRate={store.settings.speechRate}
             aiEnabled={aiEnabled}
             onStartScenario={handleStartScenario}
@@ -158,6 +164,8 @@ export default function App() {
         {activeTab === 'grind' && (
           <GrindView
             speechRate={store.settings.speechRate}
+            srsMap={store.srsMap}
+            onRecordSRSReview={store.recordSRSReview}
             isPhraseSaved={store.isPhraseSaved}
             onSavePhrase={handleSavePhraseItem}
             onLogSession={store.logSession}
@@ -182,6 +190,8 @@ export default function App() {
             key={selectedTopic}
             initialCategory={selectedTopic}
             speechRate={store.settings.speechRate}
+            srsMap={store.srsMap}
+            onRecordSRSReview={store.recordSRSReview}
             isPhraseSaved={store.isPhraseSaved}
             onSavePhrase={handleSavePhraseItem}
             onLogSession={store.logSession}

@@ -10,12 +10,15 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { Category, PhraseItem } from '../types';
+import { Category, PhraseItem, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
+import { formatCardStatusBadge, previewIntervalLabel } from '../services/srs';
 import { speakEnglish } from '../services/speech';
 
 interface PhrasesViewProps {
   speechRate: number;
+  srsMap: Record<string, SRSCardState>;
+  onRecordSRSReview: (itemId: string, rating: SRSRating) => void;
   isPhraseSaved: (phrase: string) => boolean;
   onSavePhrase: (p: PhraseItem) => void;
   onLogSession: (minutes?: number) => void;
@@ -23,6 +26,13 @@ interface PhrasesViewProps {
 }
 
 const TOPICS: ('all' | Category)[] = ['all', 'science', 'life', 'work', 'content'];
+
+const BADGE_STYLES: Record<'muted' | 'amber' | 'sage' | 'indigo', string> = {
+  muted: 'bg-[#F5F3EE] text-[#6B6860]',
+  amber: 'bg-[#FDF8EE] text-[#7D5A1C] border border-[#EFE2C6]',
+  sage: 'bg-[#EDF4F0] text-[#2F5D4A]',
+  indigo: 'bg-[#EEF1FA] text-[#3B4B7C]',
+};
 
 function renderPatternWithSlots(pattern: string) {
   const parts = pattern.split(/(\[[^\]]+\])/g);
@@ -43,6 +53,8 @@ function renderPatternWithSlots(pattern: string) {
 
 export const PhrasesView: React.FC<PhrasesViewProps> = ({
   speechRate,
+  srsMap,
+  onRecordSRSReview,
   isPhraseSaved,
   onSavePhrase,
   onLogSession,
@@ -90,13 +102,22 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     setSelectedSlotIdx(null);
   };
 
+  const handleQuickRate = (rating: SRSRating) => {
+    if (!currentCard) return;
+    onRecordSRSReview(currentCard.id, rating);
+    handleCardStep(1);
+  };
+
   const handleQuizPick = (option: string) => {
     if (selectedOption) return;
     const current = quizQuestions[quizIndex];
     setSelectedOption(option);
     if (option === current.item.quizAnswer) {
       setScore((s) => s + 1);
+      onRecordSRSReview(current.item.id, 'good');
       speakEnglish(current.item.example, speechRate);
+    } else {
+      onRecordSRSReview(current.item.id, 'again');
     }
   };
 
@@ -121,6 +142,9 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     currentCard?.slotOptions && selectedSlotIdx !== null
       ? currentCard.pattern.replace(/\[[^\]]+\].*/, currentCard.slotOptions[selectedSlotIdx])
       : null;
+
+  const cardState = currentCard ? srsMap[currentCard.id] : undefined;
+  const srsBadge = formatCardStatusBadge(cardState);
 
   return (
     <div className="space-y-6 pb-6">
@@ -182,12 +206,14 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
       {mode === 'cards' && currentCard && (
         <div className="max-w-2xl mx-auto space-y-4">
           <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(28,27,24,0.03)] space-y-5">
-            <div className="flex items-center justify-between text-xs text-[#6B6860]">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-[#6B6860]">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className={`font-medium px-2.5 py-1 rounded-md ${CATEGORY_INFO[currentCard.category].badgeClass}`}>
                   {CATEGORY_INFO[currentCard.category].label}
                 </span>
-                <span className="hidden sm:inline text-[#7D786E]">• {currentCard.vibe}</span>
+                <span className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ${BADGE_STYLES[srsBadge.tone]}`}>
+                  {srsBadge.label}
+                </span>
               </div>
               <span>
                 {safeIndex + 1} / {filtered.length}
@@ -280,32 +306,59 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
               </div>
             </div>
 
+            {/* Quick SRS Mark Bar */}
+            <div className="pt-2 border-t border-[#F2F0EA] space-y-2">
+              <div className="text-[11px] text-[#7D786E]">
+                Отметить для умного повторения (и перейти к следующей):
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={() => handleQuickRate('again')}
+                  className="text-xs font-medium bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200 text-rose-900 py-2 rounded-xl cursor-pointer"
+                >
+                  Повторить ({previewIntervalLabel(cardState, currentCard.id, 'again')})
+                </button>
+                <button
+                  onClick={() => handleQuickRate('good')}
+                  className="text-xs font-medium bg-[#EDF4F0] hover:bg-[#DFECE4] border border-[#C6DFD1] text-[#1F4233] py-2 rounded-xl cursor-pointer"
+                >
+                  Помню ({previewIntervalLabel(cardState, currentCard.id, 'good')})
+                </button>
+                <button
+                  onClick={() => handleQuickRate('easy')}
+                  className="text-xs font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white py-2 rounded-xl cursor-pointer"
+                >
+                  На автомате ({previewIntervalLabel(cardState, currentCard.id, 'easy')})
+                </button>
+              </div>
+            </div>
+
             {/* Card Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 onClick={() => speakEnglish(currentCard.example, speechRate)}
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#1C1B18] bg-[#F5F3EE] hover:bg-[#EAE7E1] px-4 py-2.5 rounded-xl transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 text-xs font-medium text-[#1C1B18] bg-[#F5F3EE] hover:bg-[#EAE7E1] px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
               >
-                <Volume2 className="w-4 h-4 text-[#2F5D4A]" />
+                <Volume2 className="w-3.5 h-3.5 text-[#2F5D4A]" />
                 Послушать пример
               </button>
 
               <button
                 onClick={() => onSavePhrase(currentCard)}
-                disabled={isPhraseSaved(currentCard.phrase)}
-                className={`inline-flex items-center gap-2 text-sm font-medium px-5 py-2.5 rounded-xl transition-colors cursor-pointer ${
-                  isPhraseSaved(currentCard.phrase)
+                disabled={isPhraseSaved(currentCard.pattern)}
+                className={`inline-flex items-center gap-1.5 text-xs font-medium px-4 py-2 rounded-xl transition-colors cursor-pointer ${
+                  isPhraseSaved(currentCard.pattern)
                     ? 'bg-[#EDF4F0] text-[#2F5D4A]'
-                    : 'bg-[#2F5D4A] hover:bg-[#254C3C] text-white'
+                    : 'bg-[#1C1B18] hover:bg-[#33312C] text-white'
                 }`}
               >
-                {isPhraseSaved(currentCard.phrase) ? (
+                {isPhraseSaved(currentCard.pattern) ? (
                   <>
-                    <BookmarkCheck className="w-4 h-4" /> В моём словаре
+                    <BookmarkCheck className="w-3.5 h-3.5" /> В моём словаре
                   </>
                 ) : (
                   <>
-                    <Bookmark className="w-4 h-4" /> Забрать в словарь
+                    <Bookmark className="w-3.5 h-3.5" /> Забрать в словарь
                   </>
                 )}
               </button>
@@ -344,7 +397,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                 Готово! {score} из {quizQuestions.length}
               </h2>
               <p className="text-sm text-[#6B6860] max-w-md mx-auto">
-                Конструкции закреплены в контексте. +2 минуты в твой прогресс.
+                Ответы учтены в алгоритме умного повторения. +2 минуты в твой прогресс.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
                 <button
@@ -414,8 +467,8 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   <div className="flex items-center justify-between pt-2 border-t border-[#F2F0EA]">
                     <div className="text-xs text-[#6B6860]">
                       {selectedOption === quizQuestions[quizIndex].item.quizAnswer
-                        ? 'В точку! Именно так говорят в реальной речи.'
-                        : `Правильный вариант: «${quizQuestions[quizIndex].item.quizAnswer}»`}
+                        ? 'В точку! SRS продлил интервал повторения.'
+                        : `Правильный вариант: «${quizQuestions[quizIndex].item.quizAnswer}» — вернём на повтор.`}
                     </div>
                     <button
                       onClick={handleNextQuiz}

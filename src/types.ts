@@ -79,3 +79,15 @@ export interface SessionLog {
   minutes: number;
   sessionsCount: number;
 }
+
+export type SRSRating = 'again' | 'good' | 'easy';
+
+export interface SRSCardState {
+  itemId: string;
+  ease: number;
+  intervalDays: number;
+  reps: number;
+  lapses: number;
+  nextReviewAt: number;
+  lastReviewedAt: number;
+}
