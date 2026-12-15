@@ -32,7 +32,9 @@ export default function App() {
   const store = useAppStore();
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [activeScenario, setActiveScenario] = useState<Scenario | null>(null);
-  const [selectedTopic, setSelectedTopic] = useState<'all' | Category>('all');
+  const [selectedTopic, setSelectedTopic] = useState<'all' | 'month' | Category>('month');
+  const [grindInitialTopic, setGrindInitialTopic] = useState<'month' | 'all' | Category>('month');
+  const [roleplayScope, setRoleplayScope] = useState<'month' | 'all'>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const aiEnabled = isAIConfigured(store.settings);
@@ -45,6 +47,17 @@ export default function App() {
   const handleOpenTopic = (category: Category) => {
     setSelectedTopic(category);
     setActiveTab('phrases');
+  };
+
+  const handleOpenMonthGrind = () => {
+    setGrindInitialTopic('month');
+    setActiveTab('grind');
+  };
+
+  const handleOpenMonthRoleplay = () => {
+    setActiveScenario(null);
+    setRoleplayScope('month');
+    setActiveTab('roleplay');
   };
 
   const handleSavePhraseItem = (p: PhraseItem) => {
@@ -147,9 +160,16 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             todayMinutes={store.todayLog.minutes}
+            weeklyMinutes={store.weeklyMinutes}
             activePhrasesCount={store.activePhrasesCount}
             vaultCount={store.vault.length}
+            srsMap={store.srsMap}
             srsStats={store.srsStats}
+            roadmap={store.roadmap}
+            onSetCurrentMonth={store.setCurrentMonth}
+            onToggleCheckpoint={store.toggleCheckpoint}
+            onOpenMonthGrind={handleOpenMonthGrind}
+            onOpenMonthRoleplay={handleOpenMonthRoleplay}
             speechRate={store.settings.speechRate}
             aiEnabled={aiEnabled}
             onStartScenario={handleStartScenario}
@@ -163,7 +183,10 @@ export default function App() {
 
         {activeTab === 'grind' && (
           <GrindView
+            key={`grind-${grindInitialTopic}-${store.roadmap.currentMonth}`}
             speechRate={store.settings.speechRate}
+            currentMonth={store.roadmap.currentMonth}
+            initialTopic={grindInitialTopic}
             srsMap={store.srsMap}
             onRecordSRSReview={store.recordSRSReview}
             isPhraseSaved={store.isPhraseSaved}
@@ -175,8 +198,11 @@ export default function App() {
 
         {activeTab === 'roleplay' && (
           <RoleplayView
+            key={`rp-${roleplayScope}-${store.roadmap.currentMonth}`}
             activeScenario={activeScenario}
             onSelectScenario={setActiveScenario}
+            currentMonth={store.roadmap.currentMonth}
+            initialScope={roleplayScope}
             settings={store.settings}
             onLogSession={store.logSession}
             isPhraseSaved={store.isPhraseSaved}
@@ -187,8 +213,9 @@ export default function App() {
 
         {activeTab === 'phrases' && (
           <PhrasesView
-            key={selectedTopic}
+            key={`ph-${selectedTopic}-${store.roadmap.currentMonth}`}
             initialCategory={selectedTopic}
+            currentMonth={store.roadmap.currentMonth}
             speechRate={store.settings.speechRate}
             srsMap={store.srsMap}
             onRecordSRSReview={store.recordSRSReview}

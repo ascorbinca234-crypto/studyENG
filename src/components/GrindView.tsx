@@ -23,6 +23,7 @@ import { SCENARIOS } from '../data/scenarios';
 import {
   formatCardStatusBadge,
   getMasteryLevel,
+  isCardDue,
   previewIntervalLabel,
   prioritizeItemsBySRS,
 } from '../services/srs';
@@ -35,6 +36,8 @@ import {
 
 interface GrindViewProps {
   speechRate: number;
+  currentMonth: number;
+  initialTopic?: 'month' | 'all' | Category;
   srsMap: Record<string, SRSCardState>;
   onRecordSRSReview: (itemId: string, rating: SRSRating) => void;
   isPhraseSaved: (phrase: string) => boolean;
@@ -52,7 +55,7 @@ interface DrillTask {
   options?: string[];
 }
 
-const TOPICS: ('all' | Category)[] = ['all', 'core', 'science', 'life', 'work', 'content'];
+const TOPICS: ('month' | 'all' | Category)[] = ['month', 'all', 'core', 'science', 'life', 'work', 'content'];
 const DURATIONS: { value: DurationChoice; label: string; sub: string }[] = [
   { value: 10, label: '10 мин', sub: 'Бодрый спринт' },
   { value: 20, label: '20 мин', sub: 'Оптимальный блок' },
@@ -100,6 +103,8 @@ function buildSmartQueue(
 
 export const GrindView: React.FC<GrindViewProps> = ({
   speechRate,
+  currentMonth,
+  initialTopic = 'month',
   srsMap,
   onRecordSRSReview,
   isPhraseSaved,
@@ -107,7 +112,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
   onLogSession,
   onStartScenario,
 }) => {
-  const [topic, setTopic] = useState<'all' | Category>('core');
+  const [topic, setTopic] = useState<'month' | 'all' | Category>(initialTopic);
   const [coreGroup, setCoreGroup] = useState<string>('all');
   const [durationMin, setDurationMin] = useState<DurationChoice>(20);
   const [useSRSOrder, setUseSRSOrder] = useState(true);
@@ -130,13 +135,22 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
 
   const pool = useMemo(() => {
+    if (topic === 'month') {
+      const now = Date.now();
+      const monthItems = CURATED_PHRASES.filter((p) => p.month === currentMonth);
+      const prevDue = CURATED_PHRASES.filter(
+        (p) => p.month !== undefined && p.month < currentMonth && isCardDue(srsMap[p.id], now)
+      );
+      const combined = [...prevDue, ...monthItems];
+      return combined.length > 0 ? combined : CURATED_PHRASES;
+    }
     const byTopic =
       topic === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === topic);
     if (topic === 'core' && coreGroup !== 'all') {
       return byTopic.filter((p) => p.group === coreGroup);
     }
     return byTopic;
-  }, [topic, coreGroup]);
+  }, [topic, coreGroup, currentMonth, srsMap]);
 
   // Live timer
   useEffect(() => {
@@ -260,13 +274,23 @@ export const GrindView: React.FC<GrindViewProps> = ({
               {TOPICS.map((t) => {
                 const selected = topic === t;
                 const itemsInTopic =
-                  t === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === t);
+                  t === 'month'
+                    ? CURATED_PHRASES.filter((p) => p.month === currentMonth)
+                    : t === 'all'
+                    ? CURATED_PHRASES
+                    : CURATED_PHRASES.filter((p) => p.category === t);
                 const dueInTopic = itemsInTopic.filter(
                   (p) => getMasteryLevel(srsMap[p.id], now) === 'due'
                 ).length;
                 const newInTopic = itemsInTopic.filter(
                   (p) => getMasteryLevel(srsMap[p.id], now) === 'new'
                 ).length;
+                const title =
+                  t === 'month'
+                    ? `Текущий месяц: М${currentMonth}`
+                    : t === 'all'
+                    ? 'Всё подряд (микс)'
+                    : CATEGORY_INFO[t].label;
 
                 return (
                   <button
@@ -282,9 +306,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#1C1B18]">
-                        {t === 'all' ? 'Всё подряд (микс)' : CATEGORY_INFO[t].label}
-                      </span>
+                      <span className="text-sm font-semibold text-[#1C1B18]">{title}</span>
                       <span className="text-[11px] text-[#6B6860]">{itemsInTopic.length}</span>
                     </div>
                     <div className="flex items-center gap-2 mt-1.5 text-[11px]">
@@ -444,7 +466,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
   if (phase === 'summary') {
     const loggedMin = Math.max(1, Math.round(elapsedSec / 60));
     const matchingScenario =
-      SCENARIOS.find((s) => topic === 'all' || s.category === topic) ?? SCENARIOS[0];
+      SCENARIOS.find((s) =>
+        topic === 'month' ? s.month === currentMonth : topic === 'all' || s.category === topic
+      ) ?? SCENARIOS[0];
 
     return (
       <div className="max-w-2xl mx-auto py-4">

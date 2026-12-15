@@ -1,28 +1,38 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
   Brain,
   Briefcase,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Coffee,
   Compass,
   Flame,
   GraduationCap,
   Layers,
+  MessageSquare,
   Play,
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { Category, PhraseItem, Scenario, TabId } from '../types';
+import { Category, PhraseItem, RoadmapProgress, Scenario, SRSCardState, TabId } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
 import { SCENARIOS } from '../data/scenarios';
+import { getMonthPlan } from '../data/roadmap';
 import { speakEnglish } from '../services/speech';
 
 interface HomeViewProps {
   todayMinutes: number;
+  weeklyMinutes: number;
   activePhrasesCount: number;
   vaultCount: number;
+  srsMap: Record<string, SRSCardState>;
   srsStats: {
     due: number;
     learning: number;
@@ -30,6 +40,11 @@ interface HomeViewProps {
     unseen: number;
     total: number;
   };
+  roadmap: RoadmapProgress;
+  onSetCurrentMonth: (month: number) => void;
+  onToggleCheckpoint: (month: number) => void;
+  onOpenMonthGrind: () => void;
+  onOpenMonthRoleplay: () => void;
   speechRate: number;
   aiEnabled: boolean;
   onStartScenario: (scenario: Scenario) => void;
@@ -50,9 +65,16 @@ const TOPIC_ICONS: Record<Category, React.ReactNode> = {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   todayMinutes,
+  weeklyMinutes,
   activePhrasesCount,
   vaultCount,
+  srsMap,
   srsStats,
+  roadmap,
+  onSetCurrentMonth,
+  onToggleCheckpoint,
+  onOpenMonthGrind,
+  onOpenMonthRoleplay,
   speechRate,
   aiEnabled,
   onStartScenario,
@@ -62,6 +84,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
   isPhraseSaved,
   onSavePhrase,
 }) => {
+  const [tasksOpen, setTasksOpen] = useState(false);
+
+  const monthPlan = getMonthPlan(roadmap.currentMonth);
+  const monthPhrasesReady = CURATED_PHRASES.filter((p) => p.month === monthPlan.month);
+  const monthScenariosReady = SCENARIOS.filter((s) => s.month === monthPlan.month);
+  const monthLearnedCount = monthPlan.phraseIds.filter(
+    (id) => (srsMap[id]?.reps ?? 0) >= 1
+  ).length;
+  const isCheckpointDone = roadmap.completedCheckpoints.includes(monthPlan.month);
+  const weeklyPct = Math.min(100, Math.round((weeklyMinutes / Math.max(1, monthPlan.weeklyGoalMinutes)) * 100));
+  const phrasesPct = Math.min(100, Math.round((monthLearnedCount / Math.max(1, monthPlan.phraseIds.length)) * 100));
   const dailyIndex = useMemo(() => {
     const day = Math.floor(Date.now() / 86400000);
     return day % SCENARIOS.length;
@@ -150,6 +183,155 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="bg-[#D9A74A] h-full transition-all" style={{ width: `${duePct}%` }} />
           )}
         </div>
+      </section>
+
+      {/* 12-Month Roadmap Card */}
+      <section className="bg-white border border-[#EAE7E1] rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(28,27,24,0.03)] space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-0.5 rounded-md">
+                <Calendar className="w-3 h-3" />
+                План: Месяц {monthPlan.month} из 12
+              </span>
+              <span className="text-[11px] font-medium text-[#3B4B7C] bg-[#EEF1FA] px-2 py-0.5 rounded-md">
+                Цель: {monthPlan.levelTarget}
+              </span>
+              {isCheckpointDone && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2F5D4A]">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Закрыт
+                </span>
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold text-[#1C1B18] leading-snug">
+              {monthPlan.title}
+            </h2>
+            <p className="text-xs text-[#6B6860] leading-relaxed">{monthPlan.subtitle}</p>
+          </div>
+
+          {/* Compact Month Selector < 1..12 > */}
+          <div className="inline-flex items-center gap-1 bg-[#FAF9F6] border border-[#EAE7E1] rounded-xl p-1 shrink-0">
+            <button
+              onClick={() => onSetCurrentMonth(monthPlan.month - 1)}
+              disabled={monthPlan.month <= 1}
+              className="p-1.5 rounded-lg text-[#5A574F] hover:text-[#1C1B18] hover:bg-white disabled:opacity-35 cursor-pointer"
+              title="Предыдущий месяц"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <select
+              value={monthPlan.month}
+              onChange={(e) => onSetCurrentMonth(Number(e.target.value))}
+              aria-label="Выбрать месяц программы"
+              className="bg-transparent text-xs font-semibold text-[#1C1B18] px-1.5 py-1 focus:outline-none cursor-pointer"
+            >
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={m}>
+                  Месяц {m}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => onSetCurrentMonth(monthPlan.month + 1)}
+              disabled={monthPlan.month >= 12}
+              className="p-1.5 rounded-lg text-[#5A574F] hover:text-[#1C1B18] hover:bg-white disabled:opacity-35 cursor-pointer"
+              title="Следующий месяц"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* 2 Live Indicators */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#6B6860]">Конструкции месяца</span>
+              <span className="font-semibold text-[#1C1B18]">
+                {monthLearnedCount} / {monthPlan.phraseIds.length}
+              </span>
+            </div>
+            <div className="h-1.5 bg-[#EAE7E1] rounded-full overflow-hidden">
+              <div className="h-full bg-[#2F5D4A] transition-all" style={{ width: `${phrasesPct}%` }} />
+            </div>
+          </div>
+
+          <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[#6B6860]">Время за 7 дней</span>
+              <span className="font-semibold text-[#1C1B18]">
+                {weeklyMinutes} / {monthPlan.weeklyGoalMinutes} мин
+              </span>
+            </div>
+            <div className="h-1.5 bg-[#EAE7E1] rounded-full overflow-hidden">
+              <div className="h-full bg-[#3B4B7C] transition-all" style={{ width: `${weeklyPct}%` }} />
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={onOpenMonthGrind}
+              className="inline-flex items-center gap-1.5 text-xs font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-4 py-2 rounded-xl transition-colors cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5" />
+              Интенсив месяца ({monthPhrasesReady.length})
+            </button>
+            <button
+              onClick={onOpenMonthRoleplay}
+              className="inline-flex items-center gap-1.5 text-xs font-medium bg-[#F5F3EE] hover:bg-[#EAE7E1] text-[#1C1B18] px-4 py-2 rounded-xl transition-colors cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-[#2F5D4A]" />
+              Диалоги месяца ({monthScenariosReady.length})
+            </button>
+          </div>
+
+          <button
+            onClick={() => setTasksOpen((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#6B6860] hover:text-[#1C1B18] py-1 cursor-pointer"
+          >
+            Задания недели и чекпоинт
+            {tasksOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {/* Collapsible Weekly Tasks & Checkpoint */}
+        {tasksOpen && (
+          <div className="pt-3 border-t border-[#EFECE6] space-y-3 text-xs">
+            <div className="bg-[#FAF9F6] rounded-xl p-3 text-[#6B6860]">
+              <strong className="text-[#1C1B18]">Фокус грамматики:</strong> {monthPlan.grammarFocusRu}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="font-semibold text-[#1C1B18]">Задания для «Контента» (по неделям):</div>
+              <ul className="space-y-1 text-[#6B6860] list-disc pl-4">
+                {monthPlan.labTasksRu.map((task, idx) => (
+                  <li key={idx}>{task}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="text-[#6B6860]">
+              <strong className="text-[#1C1B18]">Живая практика вне сайта:</strong>{' '}
+              {monthPlan.livePracticeTaskRu}
+            </div>
+
+            <label className="flex items-start gap-2.5 bg-[#EDF4F0]/60 border border-[#D4E6DC] rounded-xl p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isCheckpointDone}
+                onChange={() => onToggleCheckpoint(monthPlan.month)}
+                className="w-4 h-4 mt-0.5 accent-[#2F5D4A] cursor-pointer shrink-0"
+              />
+              <span className="text-[#1F4233] leading-relaxed">
+                <strong>Чекпоинт месяца {monthPlan.month}:</strong> {monthPlan.checkpointRu}
+              </span>
+            </label>
+          </div>
+        )}
       </section>
 
       {/* Dual Hero: Quick 2-Min Start + Deep Grind Mode */}

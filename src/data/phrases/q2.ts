@@ -1,0 +1,98 @@
+import { PhraseItem } from '../../types';
+
+// Preserved existing Q2 IDs (Month 5 & 6) for 100% localStorage SRS compatibility.
+// Full Q2 (Months 4-6: 45 constructions) will be populated in Sprint 2.
+export const PHRASES_Q2: PhraseItem[] = [
+  {
+    id: 's-take-offline',
+    month: 5,
+    level: 'B1+',
+    phrase: "Let's take [X] offline...",
+    pattern: "Let's take [детальный вопрос] offline so we don't derail the call.",
+    whenToUseRu: 'Когда на созвоне или Q&A вопрос слишком глубокий и лучше обсудить его отдельно',
+    meaningRu: 'Давай обсудим [X] отдельно после созвона',
+    category: 'science',
+    vibe: 'Q&A и созвоны',
+    insteadOf: "Let's talk later after meeting.",
+    example: "Let's take the math details offline so we don't derail the rest of the session.",
+    exampleRu: 'Давай обсудим математические детали отдельно, чтобы не сбивать остальную сессию.',
+    slotOptions: [
+      'the edge cases offline after the sync',
+      'the implementation details offline by the coffee stand',
+      'the budget breakdown offline on Slack',
+    ],
+    quizSentence: "We're short on time — ___ this discussion ___ after the panel.",
+    quizAnswer: "let's take ... offline",
+    distractors: ["let's bring ... outside", "let's put ... away"],
+  },
+  {
+    id: 's-great-question-untested',
+    month: 6,
+    level: 'B1+',
+    phrase: "That's a great question — we haven't tested..., but...",
+    pattern: "That's a great question — we haven't tested [X] yet, but our hypothesis is [Y].",
+    whenToUseRu: 'На Q&A после выступления, когда задали сложный вопрос, который ты не проверял',
+    meaningRu: 'Отличный вопрос — мы ещё не тестировали [X], но гипотеза в том, что [Y]',
+    category: 'science',
+    vibe: 'Q&A после доклада',
+    insteadOf: "I don't know, we didn't test it.",
+    example:
+      "That's a great question — we haven't tested it on larger cohorts yet, but our hypothesis is that the trend will hold.",
+    exampleRu:
+      'Отличный вопрос — мы ещё не проверяли это на больших выборках, но наша гипотеза в том, что тренд сохранится.',
+    slotOptions: [
+      'edge temperatures yet, but our hypothesis is that the material stays stable',
+      'cross-lingual data yet, but we plan to run that benchmark next month',
+      'real-time streaming yet, but the architecture should support it',
+    ],
+    quizSentence: '___ that condition yet, but our hypothesis is that the effect will be even stronger.',
+    quizAnswer: "we haven't tested",
+    distractors: ["we didn't look", "we aren't trying"],
+  },
+  {
+    id: 's-put-in-perspective',
+    month: 6,
+    level: 'B1+',
+    phrase: 'To put this in perspective...',
+    pattern: 'To put this in perspective, [наглядное сравнение].',
+    whenToUseRu: 'Когда показываешь слайд с цифрами и хочешь, чтобы зал реально ощутил масштаб',
+    meaningRu: 'Чтобы был понятен масштаб, [сравнение]',
+    category: 'science',
+    vibe: 'Доклад и слайды',
+    insteadOf: 'For comparison, it is fast.',
+    example: 'To put this in perspective, our method runs in two seconds instead of four hours.',
+    exampleRu: 'Чтобы был понятен масштаб: наш метод отрабатывает за две секунды вместо четырёх часов.',
+    slotOptions: [
+      'that is roughly ten times faster than the current baseline',
+      'that saves about 40% of the lab budget over a year',
+      'even a 2% gain here affects millions of users daily',
+    ],
+    quizSentence: '___, this single dataset is larger than all previous benchmarks combined.',
+    quizAnswer: 'To put this in perspective',
+    distractors: ['To make this in view', 'To show this in size'],
+  },
+  {
+    id: 's-one-limitation',
+    month: 6,
+    level: 'B1+',
+    phrase: 'One limitation of our approach is..., so we are...',
+    pattern: 'One limitation of our approach is [ограничение], so we are [как закрываем].',
+    whenToUseRu: 'Когда нужно честно и уверенно проговорить слабую сторону исследования',
+    meaningRu: 'Одно из ограничений нашего подхода — [X], поэтому мы [Y]',
+    category: 'science',
+    vibe: 'Защита и ревью',
+    insteadOf: 'Our minus is [X].',
+    example:
+      'One limitation of our approach is sample size, so we are currently collecting data from three more labs.',
+    exampleRu:
+      'Одно из ограничений нашего подхода — размер выборки, поэтому сейчас мы собираем данные ещё из трёх лабораторий.',
+    slotOptions: [
+      'compute cost, so we are currently working on a distilled version',
+      'reliance on clean audio, so we are adding noise augmentation next',
+      'single-center data, so we are running an external validation study',
+    ],
+    quizSentence: '___ our approach is high memory usage, so we are optimizing the cache.',
+    quizAnswer: 'One limitation of',
+    distractors: ['One minus for', 'One weakness at'],
+  },
+];

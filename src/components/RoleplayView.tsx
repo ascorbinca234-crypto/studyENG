@@ -27,6 +27,8 @@ import { generateAIRoleplayTurn, isAIConfigured } from '../services/ai';
 interface RoleplayViewProps {
   activeScenario: Scenario | null;
   onSelectScenario: (scenario: Scenario | null) => void;
+  currentMonth: number;
+  initialScope?: 'month' | 'all';
   settings: AppSettings;
   onLogSession: (minutes?: number) => void;
   isPhraseSaved: (phrase: string) => boolean;
@@ -54,12 +56,15 @@ const CATEGORY_LABELS: Record<'all' | Category, string> = {
 export const RoleplayView: React.FC<RoleplayViewProps> = ({
   activeScenario,
   onSelectScenario,
+  currentMonth,
+  initialScope = 'all',
   settings,
   onLogSession,
   isPhraseSaved,
   onSaveUpgrade,
   onOpenSettings,
 }) => {
+  const [scope, setScope] = useState<'month' | 'all'>(initialScope);
   const [filter, setFilter] = useState<'all' | Category>('all');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [stepIndex, setStepIndex] = useState(0);
@@ -234,7 +239,9 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
 
   // Scenario List View
   if (!activeScenario) {
-    const filtered = filter === 'all' ? SCENARIOS : SCENARIOS.filter((s) => s.category === filter);
+    const monthScenarios = SCENARIOS.filter((s) => s.month === currentMonth);
+    const baseList = scope === 'month' ? monthScenarios : SCENARIOS;
+    const filtered = filter === 'all' ? baseList : baseList.filter((s) => s.category === filter);
 
     return (
       <div className="space-y-6 pb-6">
@@ -242,16 +249,36 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
           <div>
             <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Спаси ситуацию</h1>
             <p className="text-sm text-[#6B6860] mt-1">
-              Живые мини-диалоги на 2 минуты. Отвечай как можешь — в конце получишь 1–2 апгрейда от носителя.
+              Живые мини-диалоги на 2–3 минуты. Отвечай как можешь — в конце получишь апгрейд от носителя.
             </p>
           </div>
-          <button
-            onClick={onOpenSettings}
-            className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#5A574F] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#2F5D4A]" />
-            {aiReady ? 'Режим: ИИ-собеседник' : 'Режим: Офлайн-сценарии'}
-          </button>
+          <div className="flex items-center gap-2 self-start flex-wrap">
+            <div className="inline-flex bg-[#F2F0EA] p-1 rounded-xl">
+              <button
+                onClick={() => setScope('month')}
+                className={`text-xs font-medium px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  scope === 'month' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#6B6860] hover:text-[#1C1B18]'
+                }`}
+              >
+                Месяц {currentMonth} ({monthScenarios.length})
+              </button>
+              <button
+                onClick={() => setScope('all')}
+                className={`text-xs font-medium px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  scope === 'all' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#6B6860] hover:text-[#1C1B18]'
+                }`}
+              >
+                Все ({SCENARIOS.length})
+              </button>
+            </div>
+            <button
+              onClick={onOpenSettings}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#2F5D4A]" />
+              {aiReady ? 'ИИ-собеседник' : 'Офлайн'}
+            </button>
+          </div>
         </div>
 
         {/* Category Pills */}
@@ -281,9 +308,16 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-[#6B6860]">
-                  <span className="font-medium text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-0.5 rounded-md">
-                    {CATEGORY_LABELS[scenario.category]}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-0.5 rounded-md">
+                      {CATEGORY_LABELS[scenario.category]}
+                    </span>
+                    {scenario.month && (
+                      <span className="text-[11px] font-medium text-[#3B4B7C] bg-[#EEF1FA] px-2 py-0.5 rounded-md">
+                        М{scenario.month}
+                      </span>
+                    )}
+                  </div>
                   <span>~{scenario.durationMin} мин • {scenario.steps.length} реплики</span>
                 </div>
                 <h3 className="text-base font-semibold text-[#1C1B18] group-hover:text-[#2F5D4A] transition-colors">

@@ -18,15 +18,16 @@ import { speakEnglish } from '../services/speech';
 
 interface PhrasesViewProps {
   speechRate: number;
+  currentMonth: number;
   srsMap: Record<string, SRSCardState>;
   onRecordSRSReview: (itemId: string, rating: SRSRating) => void;
   isPhraseSaved: (phrase: string) => boolean;
   onSavePhrase: (p: PhraseItem) => void;
   onLogSession: (minutes?: number) => void;
-  initialCategory?: 'all' | Category;
+  initialCategory?: 'all' | 'month' | Category;
 }
 
-const TOPICS: ('all' | Category)[] = ['all', 'core', 'science', 'life', 'work', 'content'];
+const TOPICS: ('month' | 'all' | Category)[] = ['month', 'all', 'core', 'science', 'life', 'work', 'content'];
 
 const BADGE_STYLES: Record<'muted' | 'amber' | 'sage' | 'indigo', string> = {
   muted: 'bg-[#F5F3EE] text-[#6B6860]',
@@ -54,15 +55,16 @@ function renderPatternWithSlots(pattern: string) {
 
 export const PhrasesView: React.FC<PhrasesViewProps> = ({
   speechRate,
+  currentMonth,
   srsMap,
   onRecordSRSReview,
   isPhraseSaved,
   onSavePhrase,
   onLogSession,
-  initialCategory = 'all',
+  initialCategory = 'month',
 }) => {
   const [mode, setMode] = useState<'cards' | 'quiz'>('cards');
-  const [category, setCategory] = useState<'all' | Category>(initialCategory);
+  const [category, setCategory] = useState<'all' | 'month' | Category>(initialCategory);
   const [coreGroup, setCoreGroup] = useState<string>('all');
   const [cardIndex, setCardIndex] = useState(0);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
@@ -74,15 +76,18 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   const [quizDone, setQuizDone] = useState(false);
 
   const filtered = useMemo(() => {
+    if (category === 'month') {
+      return CURATED_PHRASES.filter((p) => p.month === currentMonth);
+    }
     const byCat =
       category === 'all' ? CURATED_PHRASES : CURATED_PHRASES.filter((p) => p.category === category);
     if (category === 'core' && coreGroup !== 'all') {
       return byCat.filter((p) => p.group === coreGroup);
     }
     return byCat;
-  }, [category, coreGroup]);
+  }, [category, coreGroup, currentMonth]);
 
-  const safeIndex = cardIndex % filtered.length;
+  const safeIndex = filtered.length > 0 ? cardIndex % filtered.length : 0;
   const currentCard = filtered[safeIndex];
 
   const quizQuestions = useMemo(() => {
@@ -93,7 +98,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
     });
   }, [filtered]);
 
-  const handleCategoryChange = (next: 'all' | Category) => {
+  const handleCategoryChange = (next: 'all' | 'month' | Category) => {
     setCategory(next);
     setCoreGroup('all');
     setCardIndex(0);
@@ -203,7 +208,17 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
         <div className="flex flex-wrap gap-2">
           {TOPICS.map((cat) => {
             const count =
-              cat === 'all' ? CURATED_PHRASES.length : CURATED_PHRASES.filter((p) => p.category === cat).length;
+              cat === 'month'
+                ? CURATED_PHRASES.filter((p) => p.month === currentMonth).length
+                : cat === 'all'
+                ? CURATED_PHRASES.length
+                : CURATED_PHRASES.filter((p) => p.category === cat).length;
+            const label =
+              cat === 'month'
+                ? `Месяц ${currentMonth}`
+                : cat === 'all'
+                ? 'Все темы'
+                : CATEGORY_INFO[cat].label;
             return (
               <button
                 key={cat}
@@ -214,7 +229,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                     : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
                 }`}
               >
-                {cat === 'all' ? 'Все темы' : CATEGORY_INFO[cat].label} ({count})
+                {label} ({count})
               </button>
             );
           })}
@@ -249,6 +264,21 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Empty state if future month not populated yet */}
+      {filtered.length === 0 && (
+        <div className="max-w-2xl mx-auto bg-white border border-[#EAE7E1] rounded-3xl p-8 text-center space-y-3">
+          <p className="text-sm text-[#6B6860]">
+            Конструкции для Месяца {currentMonth} будут добавлены в Спринте 2. Пока можно тренировать Месяцы 1–3 или 90 фраз «Разговорного клея».
+          </p>
+          <button
+            onClick={() => handleCategoryChange('core')}
+            className="text-xs font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-4 py-2 rounded-xl cursor-pointer"
+          >
+            Открыть «Разговорный клей (90)»
+          </button>
+        </div>
+      )}
 
       {/* CARDS / CONSTRUCTOR MODE */}
       {mode === 'cards' && currentCard && (

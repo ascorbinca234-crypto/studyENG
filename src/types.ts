@@ -1,5 +1,7 @@
 export type Category = 'core' | 'science' | 'work' | 'life' | 'content';
 
+export type LevelTag = 'A2-B1' | 'B1' | 'B1+' | 'B2';
+
 export type TabId = 'home' | 'grind' | 'roleplay' | 'phrases' | 'lab' | 'vault';
 
 export type AIProvider = 'none' | 'gemini' | 'openai';
@@ -43,6 +45,8 @@ export interface Scenario {
   steps: RoleplayStep[];
   closingLine: string;
   closingLineRu: string;
+  month?: number; // 1..12
+  level?: LevelTag;
 }
 
 export interface PhraseItem {
@@ -61,6 +65,8 @@ export interface PhraseItem {
   quizSentence: string; // Use ___ as blank
   quizAnswer: string;
   distractors: string[];
+  month?: number; // 1..12
+  level?: LevelTag;
 }
 
 export interface SavedPhrase {
@@ -91,4 +97,25 @@ export interface SRSCardState {
   lapses: number;
   nextReviewAt: number;
   lastReviewedAt: number;
+}
+
+export interface MonthPlan {
+  month: number; // 1..12
+  quarter: 1 | 2 | 3 | 4;
+  title: string;
+  subtitle: string;
+  levelTarget: LevelTag;
+  focusCategories: Category[];
+  grammarFocusRu: string;
+  weeklyGoalMinutes: number;
+  phraseIds: string[];
+  scenarioIds: string[];
+  labTasksRu: string[];
+  livePracticeTaskRu: string;
+  checkpointRu: string;
+}
+
+export interface RoadmapProgress {
+  currentMonth: number; // 1..12
+  completedCheckpoints: number[];
 }

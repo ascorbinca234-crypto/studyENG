@@ -1,5 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { AppSettings, SavedPhrase, SessionLog, SRSCardState, SRSRating } from '../types';
+import {
+  AppSettings,
+  RoadmapProgress,
+  SavedPhrase,
+  SessionLog,
+  SRSCardState,
+  SRSRating,
+} from '../types';
 import { CURATED_PHRASES } from '../data/phrases';
 import { computeNextSRSState, getMasteryLevel } from '../services/srs';
 
@@ -8,6 +15,12 @@ const KEYS = {
   settings: 'lumen_english_settings_v1',
   logs: 'lumen_english_logs_v1',
   srs: 'lumen_english_srs_v1',
+  roadmap: 'lumen_english_roadmap_v1',
+};
+
+const DEFAULT_ROADMAP: RoadmapProgress = {
+  currentMonth: 1,
+  completedCheckpoints: [],
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -84,6 +97,17 @@ export function useAppStore() {
     }
   });
 
+  const [roadmap, setRoadmap] = useState<RoadmapProgress>(() => {
+    try {
+      const raw = localStorage.getItem(KEYS.roadmap);
+      return raw
+        ? { ...DEFAULT_ROADMAP, ...(JSON.parse(raw) as Partial<RoadmapProgress>) }
+        : DEFAULT_ROADMAP;
+    } catch {
+      return DEFAULT_ROADMAP;
+    }
+  });
+
   useEffect(() => {
     try {
       localStorage.setItem(KEYS.vault, JSON.stringify(vault));
@@ -115,6 +139,31 @@ export function useAppStore() {
       // ignore
     }
   }, [srsMap]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEYS.roadmap, JSON.stringify(roadmap));
+    } catch {
+      // ignore
+    }
+  }, [roadmap]);
+
+  const setCurrentMonth = useCallback((month: number) => {
+    const clamped = Math.max(1, Math.min(12, Math.round(month)));
+    setRoadmap((prev) => ({ ...prev, currentMonth: clamped }));
+  }, []);
+
+  const toggleCheckpoint = useCallback((month: number) => {
+    setRoadmap((prev) => {
+      const exists = prev.completedCheckpoints.includes(month);
+      return {
+        ...prev,
+        completedCheckpoints: exists
+          ? prev.completedCheckpoints.filter((m) => m !== month)
+          : [...prev.completedCheckpoints, month].sort((a, b) => a - b),
+      };
+    });
+  }, []);
 
   const recordSRSReview = useCallback((itemId: string, rating: SRSRating) => {
     setSrsMap((prev) => ({
@@ -179,6 +228,19 @@ export function useAppStore() {
   const totalMinutes = logs.reduce((acc, l) => acc + l.minutes, 0);
   const activePhrasesCount = vault.filter((p) => p.status === 'active').length;
 
+  const weeklyMinutes = useMemo(() => {
+    const now = new Date();
+    const validDates = new Set<string>();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      validDates.add(
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      );
+    }
+    return logs.filter((l) => validDates.has(l.date)).reduce((acc, l) => acc + l.minutes, 0);
+  }, [logs]);
+
   const srsStats = useMemo(() => {
     const now = Date.now();
     let due = 0;
@@ -217,6 +279,10 @@ export function useAppStore() {
     logSession,
     todayLog,
     totalMinutes,
+    weeklyMinutes,
     activePhrasesCount,
+    roadmap,
+    setCurrentMonth,
+    toggleCheckpoint,
   };
 }
