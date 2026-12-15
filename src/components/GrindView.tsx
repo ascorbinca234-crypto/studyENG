@@ -4,7 +4,6 @@ import {
   Bookmark,
   BookmarkCheck,
   Brain,
-  CheckCircle2,
   Clock,
   Eye,
   Mic,
@@ -13,7 +12,6 @@ import {
   Play,
   RotateCcw,
   Square,
-  Volume2,
 } from 'lucide-react';
 import { Category, PhraseItem, Scenario, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
@@ -33,6 +31,7 @@ import {
   startEnglishListening,
 } from '../services/speech';
 import { renderPattern } from '../utils/format';
+import { AnimatedCheck, SpeakIcon } from './MotionUI';
 
 interface GrindViewProps {
   speechRate: number;
@@ -448,9 +447,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
 
     return (
       <div className="max-w-2xl mx-auto py-4">
-        <div className="card-surface rounded-2xl p-8 text-center space-y-6">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="card-surface rounded-2xl p-8 text-center space-y-6 animate-pop-in">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+            <AnimatedCheck className="w-7 h-7" />
           </div>
 
           <div className="space-y-1.5">
@@ -563,7 +562,10 @@ export const GrindView: React.FC<GrindViewProps> = ({
       </div>
 
       {/* Active Drill Card */}
-      <div className="card-surface rounded-2xl p-6 sm:p-8 space-y-6">
+      <div
+        key={`${taskIdx}-${currentTask.kind}`}
+        className="card-surface rounded-2xl p-6 sm:p-8 space-y-6 animate-card-next"
+      >
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className={`text-xs font-semibold px-3 py-1 rounded-lg ${stageMeta[currentTask.kind].color}`}>
             {stageMeta[currentTask.kind].label}
@@ -616,7 +618,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                   onClick={() => speakEnglish(currentTask.item.example, speechRate)}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-soft)] hover:opacity-85 px-2.5 py-1 rounded-lg cursor-pointer"
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <SpeakIcon text={currentTask.item.example} className="w-3.5 h-3.5" />
                   Слушать
                 </button>
               </div>
@@ -659,9 +661,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 if (quizPick) {
                   if (correct)
                     cls =
-                      'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold';
+                      'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold animate-correct-pulse';
                   else if (picked)
-                    cls = 'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-300';
+                    cls = 'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-300 animate-shake';
                   else
                     cls =
                       'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-muted)] opacity-60';
@@ -724,9 +726,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 <button
                   type="button"
                   onClick={toggleMic}
-                  className={`p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  className={`relative p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                     isListening
-                      ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 animate-pulse'
+                      ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 mic-ripple'
                       : 'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                   title="Проговорить ответ вслух"
@@ -755,7 +757,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 Проверить себя
               </button>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4 animate-pop-in">
                 <div className="bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--accent-text)]">
@@ -765,7 +767,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
                       onClick={() => speakEnglish(currentTask.item.example, speechRate)}
                       className="p-1.5 rounded-lg text-[var(--accent-text)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <SpeakIcon text={currentTask.item.example} className="w-4 h-4" />
                     </button>
                   </div>
                   <p className="text-sm sm:text-[15px] font-medium text-[var(--text-primary)]">

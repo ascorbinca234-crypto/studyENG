@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lightbulb,
@@ -13,7 +12,6 @@ import {
   RotateCcw,
   Send,
   Sparkles,
-  Volume2,
 } from 'lucide-react';
 import { AppSettings, Category, NativeUpgrade, Scenario } from '../types';
 import { SCENARIOS } from '../data/scenarios';
@@ -24,6 +22,7 @@ import {
   startEnglishListening,
 } from '../services/speech';
 import { generateAIRoleplayTurn, isAIConfigured } from '../services/ai';
+import { AnimatedCheck, SpeakIcon } from './MotionUI';
 
 interface RoleplayViewProps {
   activeScenario: Scenario | null;
@@ -414,7 +413,10 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
           const showRu = settings.showHintsByDefault || Boolean(revealedHints[msg.id]);
 
           return (
-            <div key={msg.id} className={`space-y-2.5 ${isPartner ? '' : 'flex flex-col items-end'}`}>
+            <div
+              key={msg.id}
+              className={`space-y-2.5 animate-msg-in ${isPartner ? '' : 'flex flex-col items-end'}`}
+            >
               <div
                 className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   isPartner
@@ -428,9 +430,9 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                   <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => speakEnglish(msg.text, settings.speechRate)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] cursor-pointer"
                     >
-                      <Volume2 className="w-3 h-3 text-[var(--accent)]" />
+                      <SpeakIcon text={msg.text} className="w-3 h-3 text-[var(--accent)]" />
                       Озвучить
                     </button>
                     <button
@@ -454,13 +456,15 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                 )}
 
                 {isPartner && showRu && msg.textRu && (
-                  <p className="mt-2 text-xs text-[var(--text-secondary)] italic">{msg.textRu}</p>
+                  <p className="mt-2 text-xs text-[var(--text-secondary)] italic animate-pop-in">
+                    {msg.textRu}
+                  </p>
                 )}
               </div>
 
               {/* Native Upgrade Card */}
               {msg.upgrade && (
-                <div className="max-w-[92%] sm:max-w-[82%] bg-amber-500/10 border border-amber-500/25 rounded-xl px-4 py-3 text-xs space-y-1.5">
+                <div className="max-w-[92%] sm:max-w-[82%] bg-amber-500/10 border border-amber-500/25 rounded-xl px-4 py-3 text-xs space-y-1.5 animate-msg-in">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
@@ -472,7 +476,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                         className="text-amber-700 dark:text-amber-300 hover:opacity-80 p-1 cursor-pointer"
                         title="Послушать"
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <SpeakIcon text={msg.upgrade.nativeWay} className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => onSaveUpgrade(msg.upgrade!, activeScenario.title)}
@@ -516,9 +520,9 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
 
         {/* Completion Card */}
         {isDone && (
-          <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-5 space-y-3">
+          <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-5 space-y-3 animate-pop-in">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-sm">
-              <CheckCircle2 className="w-5 h-5" />
+              <AnimatedCheck className="w-5 h-5" />
               Ситуация пройдена! +{activeScenario.durationMin} мин в прогресс
             </div>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -561,23 +565,25 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                 {showSuggestions ? 'Скрыть варианты ответа' : 'Нужна подсказка? Показать 3 варианта (A2–Native)'}
               </button>
 
-              {showSuggestions && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {currentSuggestions.map((s, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handleSend(s.text)}
-                      disabled={isThinking}
-                      className="text-left text-xs bg-[var(--bg-surface)] hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-xl px-3 py-2.5 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <span className="text-[10px] font-semibold text-[var(--accent-text)] block mb-1">
-                        {s.tag}
-                      </span>
-                      <span className="text-[var(--text-primary)] leading-snug block">{s.text}</span>
-                    </button>
-                  ))}
+              <div className="disclosure-grid" data-open={showSuggestions}>
+                <div className="disclosure-inner">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    {currentSuggestions.map((s, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleSend(s.text)}
+                        disabled={isThinking}
+                        className="text-left text-xs bg-[var(--bg-surface)] hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-xl px-3 py-2.5 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="text-[10px] font-semibold text-[var(--accent-text)] block mb-1">
+                          {s.tag}
+                        </span>
+                        <span className="text-[var(--text-primary)] leading-snug block">{s.text}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           )}
 
@@ -594,9 +600,9 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
               <button
                 type="button"
                 onClick={toggleMic}
-                className={`p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                className={`relative p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                   isListening
-                    ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 animate-pulse'
+                    ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 mic-ripple'
                     : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 title={isListening ? 'Остановить запись' : 'Ответить голосом'}

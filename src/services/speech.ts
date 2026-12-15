@@ -11,6 +11,24 @@ export function isSpeechRecognitionSupported(): boolean {
 }
 
 let cachedVoice: SpeechSynthesisVoice | null = null;
+let currentSpeakingText: string | null = null;
+const speakingListeners = new Set<(text: string | null) => void>();
+
+function notifySpeaking(text: string | null) {
+  currentSpeakingText = text;
+  speakingListeners.forEach((fn) => fn(text));
+}
+
+export function getSpeakingText(): string | null {
+  return currentSpeakingText;
+}
+
+export function subscribeSpeaking(listener: (text: string | null) => void): () => void {
+  speakingListeners.add(listener);
+  return () => {
+    speakingListeners.delete(listener);
+  };
+}
 
 function pickBestEnglishVoice(): SpeechSynthesisVoice | null {
   if (!isSpeechSynthesisSupported()) return null;
@@ -39,7 +57,8 @@ export function speakEnglish(text: string, rate = 0.95): void {
   if (!isSpeechSynthesisSupported() || !text.trim()) return;
   window.speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(text);
+  const trimmed = text.trim();
+  const utterance = new SpeechSynthesisUtterance(trimmed);
   utterance.lang = 'en-US';
   utterance.rate = rate;
   utterance.pitch = 1;
@@ -49,6 +68,15 @@ export function speakEnglish(text: string, rate = 0.95): void {
     utterance.voice = voice;
   }
 
+  utterance.onstart = () => notifySpeaking(trimmed);
+  utterance.onend = () => {
+    if (currentSpeakingText === trimmed) notifySpeaking(null);
+  };
+  utterance.onerror = () => {
+    if (currentSpeakingText === trimmed) notifySpeaking(null);
+  };
+
+  notifySpeaking(trimmed);
   window.speechSynthesis.speak(utterance);
 }
 

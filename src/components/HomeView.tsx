@@ -17,7 +17,6 @@ import {
   Layers,
   MessageSquare,
   Play,
-  Volume2,
 } from 'lucide-react';
 import { Category, PhraseItem, RoadmapProgress, Scenario, SRSCardState } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
@@ -25,6 +24,7 @@ import { SCENARIOS } from '../data/scenarios';
 import { getMonthPlan } from '../data/roadmap';
 import { speakEnglish } from '../services/speech';
 import { pluralizeRu, renderPattern } from '../utils/format';
+import { SpeakIcon } from './MotionUI';
 
 interface HomeViewProps {
   todayMinutes: number;
@@ -272,42 +272,44 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {/* Collapsible Weekly Tasks & Checkpoint */}
-        {tasksOpen && (
-          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3 text-xs">
-            <div className="bg-[var(--bg-muted)] rounded-xl p-3.5 text-[var(--text-secondary)]">
-              <strong className="text-[var(--text-primary)]">Фокус грамматики:</strong>{' '}
-              {monthPlan.grammarFocusRu}
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="font-semibold text-[var(--text-primary)]">
-                Задания по неделям:
+        <div className="disclosure-grid" data-open={tasksOpen}>
+          <div className="disclosure-inner">
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3 text-xs">
+              <div className="bg-[var(--bg-muted)] rounded-xl p-3.5 text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">Фокус грамматики:</strong>{' '}
+                {monthPlan.grammarFocusRu}
               </div>
-              <ul className="space-y-1 text-[var(--text-secondary)] list-disc pl-4">
-                {monthPlan.labTasksRu.map((task, idx) => (
-                  <li key={idx}>{task}</li>
-                ))}
-              </ul>
-            </div>
 
-            <div className="text-[var(--text-secondary)]">
-              <strong className="text-[var(--text-primary)]">Живая практика:</strong>{' '}
-              {monthPlan.livePracticeTaskRu}
-            </div>
+              <div className="space-y-1.5">
+                <div className="font-semibold text-[var(--text-primary)]">
+                  Задания по неделям:
+                </div>
+                <ul className="space-y-1 text-[var(--text-secondary)] list-disc pl-4">
+                  {monthPlan.labTasksRu.map((task, idx) => (
+                    <li key={idx}>{task}</li>
+                  ))}
+                </ul>
+              </div>
 
-            <label className="flex items-start gap-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl p-3.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isCheckpointDone}
-                onChange={() => onToggleCheckpoint(monthPlan.month)}
-                className="w-4 h-4 mt-0.5 accent-[var(--accent)] cursor-pointer shrink-0"
-              />
-              <span className="text-[var(--text-primary)] leading-relaxed">
-                <strong>Чекпоинт месяца {monthPlan.month}:</strong> {monthPlan.checkpointRu}
-              </span>
-            </label>
+              <div className="text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">Живая практика:</strong>{' '}
+                {monthPlan.livePracticeTaskRu}
+              </div>
+
+              <label className="flex items-start gap-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl p-3.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isCheckpointDone}
+                  onChange={() => onToggleCheckpoint(monthPlan.month)}
+                  className="w-4 h-4 mt-0.5 accent-[var(--accent)] cursor-pointer shrink-0"
+                />
+                <span className="text-[var(--text-primary)] leading-relaxed">
+                  <strong>Чекпоинт месяца {monthPlan.month}:</strong> {monthPlan.checkpointRu}
+                </span>
+              </label>
+            </div>
           </div>
-        )}
+        </div>
       </section>
 
       {/* Secondary Row: 2-Min Dialogue + Construction of the Day */}
@@ -362,10 +364,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => speakEnglish(featuredPhrase.example, speechRate)}
-                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer"
                   title="Послушать пример"
                 >
-                  <Volume2 className="w-4 h-4" />
+                  <SpeakIcon text={featuredPhrase.example} className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => onSavePhrase(featuredPhrase)}

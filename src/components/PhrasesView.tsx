@@ -4,10 +4,8 @@ import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
-  CheckCircle2,
   RotateCcw,
   Sparkles,
-  Volume2,
 } from 'lucide-react';
 import { Category, PhraseItem, SRSCardState, SRSRating } from '../types';
 import { CATEGORY_INFO, CURATED_PHRASES } from '../data/phrases';
@@ -15,6 +13,7 @@ import { CORE_GROUPS } from '../data/corePhrases';
 import { formatCardStatusBadge, previewIntervalLabel } from '../services/srs';
 import { speakEnglish } from '../services/speech';
 import { renderPattern } from '../utils/format';
+import { AnimatedCheck, SpeakIcon } from './MotionUI';
 
 interface PhrasesViewProps {
   mode: 'cards' | 'quiz';
@@ -51,6 +50,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   const [category, setCategory] = useState<'all' | 'month' | Category>(initialCategory);
   const [coreGroup, setCoreGroup] = useState<string>('all');
   const [cardIndex, setCardIndex] = useState(0);
+  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number | null>(null);
 
   // Quiz state
@@ -104,6 +104,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
   };
 
   const handleCardStep = (delta: number) => {
+    setSlideDir(delta >= 0 ? 'next' : 'prev');
     setCardIndex((i) => (i + delta + filtered.length) % filtered.length);
     setSelectedSlotIdx(null);
   };
@@ -236,7 +237,12 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
       {/* CARDS MODE */}
       {mode === 'cards' && currentCard && (
         <div className="max-w-2xl mx-auto space-y-4">
-          <div className="card-surface rounded-2xl p-6 sm:p-7 space-y-5">
+          <div
+            key={currentCard.id}
+            className={`card-surface rounded-2xl p-6 sm:p-7 space-y-5 ${
+              slideDir === 'next' ? 'animate-card-next' : 'animate-card-prev'
+            }`}
+          >
             {/* Top Meta Row */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
@@ -310,14 +316,17 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   ))}
                 </div>
                 {builtSentence && (
-                  <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                  <div
+                    key={builtSentence}
+                    className="animate-pop-in pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2"
+                  >
                     <p className="text-sm text-[var(--text-primary)] font-medium">“{builtSentence}”</p>
                     <button
                       onClick={() => speakEnglish(builtSentence, speechRate)}
                       className="p-1.5 rounded-lg text-[var(--accent-text)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0"
                       title="Озвучить собранную фразу"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <SpeakIcon text={builtSentence} className="w-4 h-4" />
                     </button>
                   </div>
                 )}
@@ -340,7 +349,7 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                   onClick={() => speakEnglish(currentCard.example, speechRate)}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-soft)] hover:opacity-85 px-3 py-1.5 rounded-lg transition-opacity cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  <Volume2 className="w-3.5 h-3.5" />
+                  <SpeakIcon text={currentCard.example} className="w-3.5 h-3.5" />
                   Слушать
                 </button>
               </div>
@@ -414,9 +423,9 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
       {mode === 'quiz' && (
         <div className="max-w-2xl mx-auto">
           {quizDone ? (
-            <div className="card-surface rounded-2xl p-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
+            <div className="card-surface rounded-2xl p-8 text-center space-y-4 animate-pop-in">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                <AnimatedCheck className="w-7 h-7" />
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tabular-nums">
                 Готово! {score} из {quizQuestions.length}
@@ -436,7 +445,10 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
             </div>
           ) : (
             quizQuestions[quizIndex] && (
-              <div className="card-surface rounded-2xl p-6 sm:p-8 space-y-6">
+              <div
+                key={quizIndex}
+                className="card-surface rounded-2xl p-6 sm:p-8 space-y-6 animate-card-next"
+              >
                 <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                   <span className="font-semibold text-[var(--text-secondary)]">
                     {CATEGORY_INFO[quizQuestions[quizIndex].item.category].label}
@@ -465,10 +477,10 @@ export const PhrasesView: React.FC<PhrasesViewProps> = ({
                     if (selectedOption) {
                       if (isCorrect) {
                         style =
-                          'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold';
+                          'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold animate-correct-pulse';
                       } else if (isPicked) {
                         style =
-                          'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-300';
+                          'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-300 animate-shake';
                       } else {
                         style =
                           'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-muted)] opacity-60';

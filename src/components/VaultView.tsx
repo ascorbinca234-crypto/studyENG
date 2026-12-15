@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Plus, Search, Trash2, Volume2 } from 'lucide-react';
+import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import { SavedPhrase } from '../types';
 import { speakEnglish } from '../services/speech';
+import { SpeakIcon } from './MotionUI';
 
 interface VaultViewProps {
   vault: SavedPhrase[];
@@ -76,7 +77,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
       {/* Inline Add Form */}
       {showAdd && (
-        <form onSubmit={handleAdd} className="card-surface rounded-2xl p-5 space-y-3">
+        <form onSubmit={handleAdd} className="card-surface rounded-2xl p-5 space-y-3 animate-pop-in">
           <div className="text-sm font-semibold text-[var(--text-primary)]">Новая фраза</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
@@ -176,10 +177,10 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   </h3>
                   <button
                     onClick={() => speakEnglish(item.phrase, speechRate)}
-                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] cursor-pointer"
                     title="Послушать"
                   >
-                    <Volume2 className="w-4 h-4" />
+                    <SpeakIcon text={item.phrase} className="w-4 h-4" />
                   </button>
                   <span className="text-[11px] font-medium text-[var(--text-muted)] bg-[var(--bg-muted)] px-2 py-0.5 rounded-md">
                     {item.source}

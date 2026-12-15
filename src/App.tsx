@@ -184,7 +184,9 @@ export default function App() {
               title={isDark ? 'Светлая тема' : 'Тёмная тема'}
               aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span key={isDark ? 'sun' : 'moon'} className="animate-theme-spin inline-flex">
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </span>
             </button>
 
             <button
@@ -202,6 +204,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-12">
+        <div key={activeTab} className="animate-view-enter">
         {activeTab === 'home' && (
           <HomeView
             todayMinutes={store.todayLog.minutes}
@@ -366,6 +369,7 @@ export default function App() {
             onAddCustom={store.savePhrase}
           />
         )}
+        </div>
       </main>
 
       {/* Mobile 4-Tab Bottom Navigation */}

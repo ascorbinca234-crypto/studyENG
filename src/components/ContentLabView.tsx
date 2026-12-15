@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bookmark, BookmarkCheck, FileText, Loader2, Sparkles, Volume2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, FileText, Loader2, Sparkles } from 'lucide-react';
 import { AppSettings } from '../types';
 import { SAMPLE_TEXTS } from '../data/samples';
 import {
@@ -9,6 +9,7 @@ import {
   isAIConfigured,
 } from '../services/ai';
 import { speakEnglish } from '../services/speech';
+import { SpeakIcon } from './MotionUI';
 
 interface ContentLabViewProps {
   settings: AppSettings;
@@ -129,7 +130,7 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
             disabled={!text.trim()}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] hover:bg-[var(--border-subtle)] px-3.5 py-2 rounded-xl disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Volume2 className="w-4 h-4 text-[var(--accent)]" />
+            <SpeakIcon text={text} className="w-4 h-4 text-[var(--accent)]" />
             Прослушать текст
           </button>
 
@@ -162,7 +163,7 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
 
       {/* Results */}
       {results.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 animate-view-enter">
           {results.map((item, idx) => {
             const saved = isPhraseSaved(item.phrase);
             return (
@@ -177,10 +178,10 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
                     </h3>
                     <button
                       onClick={() => speakEnglish(item.phrase, settings.speechRate)}
-                      className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                      className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0"
                       title="Послушать"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <SpeakIcon text={item.phrase} className="w-4 h-4" />
                     </button>
                   </div>
 
