@@ -28,6 +28,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   apiKey: '',
   speechRate: 0.95,
   showHintsByDefault: false,
+  theme: 'light',
 };
 
 const INITIAL_VAULT: SavedPhrase[] = [
@@ -121,6 +122,12 @@ export function useAppStore() {
       localStorage.setItem(KEYS.settings, JSON.stringify(settings));
     } catch {
       // ignore
+    }
+    const isDark = settings.theme === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0D1017' : '#F6F7F9');
     }
   }, [settings]);
 

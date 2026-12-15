@@ -1,21 +1,87 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --font-serif: 'Newsreader', Georgia, Cambria, serif;
+    --font-display: 'Manrope', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+    --bg-canvas: #F6F7F9;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EEF0F5;
+    --bg-muted: #F3F4F8;
+
+    --border-subtle: #E5E7EE;
+    --border-strong: #D0D5E2;
+
+    --text-primary: #111827;
+    --text-secondary: #4B5563;
+    --text-muted: #6B7280;
+
+    --accent: #4F46E5;
+    --accent-hover: #4338CA;
+    --accent-soft: #EEF2FF;
+    --accent-border: #C7D2FE;
+    --accent-text: #4338CA;
+
+    --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 16px -4px rgba(17, 24, 39, 0.04);
+  }
+
+  .dark {
+    --bg-canvas: #0D1017;
+    --bg-surface: #151923;
+    --bg-subtle: #1D2332;
+    --bg-muted: #191E2B;
+
+    --border-subtle: #242B3D;
+    --border-strong: #343E57;
+
+    --text-primary: #F3F4F6;
+    --text-secondary: #B4BCCB;
+    --text-muted: #848FA4;
+
+    --accent: #6366F1;
+    --accent-hover: #818CF8;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --accent-border: rgba(129, 140, 248, 0.35);
+    --accent-text: #A5B4FC;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -6px rgba(0, 0, 0, 0.35);
+  }
+
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
   }
 
   body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
-    background-color: #FAF9F6;
-    color: #1C1B18;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
-  .font-editorial {
-    font-family: var(--font-serif);
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
   }
+}
+
+.font-display,
+.font-editorial {
+  font-family: var(--font-display);
+}
+
+.card-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Subtle custom scrollbar */
@@ -27,9 +93,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #DFDCD4;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #C9C5BA;
+  background: var(--text-muted);
 }

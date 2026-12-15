@@ -2,7 +2,10 @@ export type Category = 'core' | 'science' | 'work' | 'life' | 'content';
 
 export type LevelTag = 'A2-B1' | 'B1' | 'B1+' | 'B2';
 
-export type TabId = 'home' | 'grind' | 'roleplay' | 'phrases' | 'lab' | 'vault';
+export type TabId = 'home' | 'learn' | 'practice' | 'vault';
+
+export type LearnMode = 'grind' | 'phrases' | 'quiz';
+export type PracticeMode = 'roleplay' | 'lab';
 
 export type AIProvider = 'none' | 'gemini' | 'openai';
 
@@ -11,6 +14,7 @@ export interface AppSettings {
   apiKey: string;
   speechRate: number; // 0.82 or 0.95
   showHintsByDefault: boolean;
+  theme?: 'light' | 'dark';
 }
 
 export interface NativeUpgrade {

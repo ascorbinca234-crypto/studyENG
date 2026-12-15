@@ -54,46 +54,45 @@ export const VaultView: React.FC<VaultViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className="space-y-5 pb-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Мой словарь</h1>
-          <p className="text-sm text-[#6B6860] mt-1">
-            Только те живые фразы, которые реально зацепили. Отмечай «В активе», когда начнёшь их использовать.
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Мой словарь
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Фразы, которые реально зацепили. Отмечай «В активе», когда начнёшь использовать их в речи.
           </p>
         </div>
 
         <button
           onClick={() => setShowAdd((v) => !v)}
-          className="inline-flex items-center gap-1.5 self-start text-xs font-medium bg-[#1C1B18] hover:bg-[#33312C] text-white px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 self-start text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-4 py-2.5 rounded-xl transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-xs"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-4 h-4" />
           Добавить фразу
         </button>
       </div>
 
       {/* Inline Add Form */}
       {showAdd && (
-        <form
-          onSubmit={handleAdd}
-          className="bg-white border border-[#EAE7E1] rounded-2xl p-5 space-y-3"
-        >
-          <div className="text-sm font-medium text-[#1C1B18]">Новая фраза в копилку</div>
+        <form onSubmit={handleAdd} className="card-surface rounded-2xl p-5 space-y-3">
+          <div className="text-sm font-semibold text-[var(--text-primary)]">Новая фраза</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               value={newPhrase}
               onChange={(e) => setNewPhrase(e.target.value)}
               placeholder="Фраза на английском (напр. Sounds like a plan)"
-              className="bg-[#FAF9F6] border border-[#E6E2D9] focus:border-[#2F5D4A] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm"
+              className="bg-[var(--bg-muted)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               required
             />
             <input
               type="text"
               value={newMeaning}
               onChange={(e) => setNewMeaning(e.target.value)}
-              placeholder="Что значит по-русски (напр. Договорились / звучит отлично)"
-              className="bg-[#FAF9F6] border border-[#E6E2D9] focus:border-[#2F5D4A] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm"
+              placeholder="Перевод (напр. Договорились / звучит отлично)"
+              className="bg-[var(--bg-muted)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               required
             />
           </div>
@@ -102,19 +101,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
             value={newExample}
             onChange={(e) => setNewExample(e.target.value)}
             placeholder="Пример в предложении (необязательно)"
-            className="w-full bg-[#FAF9F6] border border-[#E6E2D9] focus:border-[#2F5D4A] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm"
+            className="w-full bg-[var(--bg-muted)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowAdd(false)}
-              className="text-xs font-medium text-[#6B6860] px-3 py-2 cursor-pointer"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-2 cursor-pointer"
             >
               Отмена
             </button>
             <button
               type="submit"
-              className="text-xs font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-4 py-2 rounded-xl cursor-pointer"
+              className="text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-4 py-2 rounded-xl cursor-pointer"
             >
               Сохранить
             </button>
@@ -125,17 +124,17 @@ export const VaultView: React.FC<VaultViewProps> = ({
       {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#9B968B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Поиск по фразам и переводу..."
-            className="w-full bg-white border border-[#EAE7E1] focus:border-[#2F5D4A] focus:outline-none rounded-xl pl-10 pr-4 py-2.5 text-sm"
+            className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
 
-        <div className="inline-flex bg-[#F2F0EA] p-1 rounded-xl self-start">
+        <div className="inline-flex bg-[var(--bg-subtle)] p-1 rounded-xl border border-[var(--border-subtle)]/70 self-start">
           {(
             [
               ['all', `Все (${vault.length})`],
@@ -146,10 +145,10 @@ export const VaultView: React.FC<VaultViewProps> = ({
             <button
               key={id}
               onClick={() => setStatusFilter(id)}
-              className={`text-xs font-medium px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap tabular-nums ${
                 statusFilter === id
-                  ? 'bg-white text-[#1C1B18] shadow-xs'
-                  : 'text-[#6B6860] hover:text-[#1C1B18]'
+                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {label}
@@ -160,46 +159,46 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
       {/* Vault List */}
       {filtered.length === 0 ? (
-        <div className="bg-white border border-[#EAE7E1] rounded-2xl p-10 text-center text-sm text-[#6B6860]">
-          Пока пусто. Сохраняй понравившиеся фразы из диалогов, карточек или разбора контента.
+        <div className="card-surface rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+          Пока пусто. Сохраняй понравившиеся фразы из диалогов, карточек или разбора текста.
         </div>
       ) : (
         <div className="space-y-3">
           {filtered.map((item) => (
             <div
               key={item.id}
-              className="bg-white border border-[#EAE7E1] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="card-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-editorial text-xl font-medium text-[#1C1B18]">
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                     {item.phrase}
                   </h3>
                   <button
                     onClick={() => speakEnglish(item.phrase, speechRate)}
-                    className="p-1 rounded-lg text-[#6B6860] hover:text-[#1C1B18] hover:bg-[#F5F3EE] cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                     title="Послушать"
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
-                  <span className="text-[11px] text-[#9B968B] bg-[#FAF9F6] border border-[#EFECE6] px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-medium text-[var(--text-muted)] bg-[var(--bg-muted)] px-2 py-0.5 rounded-md">
                     {item.source}
                   </span>
                 </div>
 
-                <p className="text-sm font-medium text-[#2F5D4A]">{item.meaningRu}</p>
+                <p className="text-sm font-medium text-[var(--accent-text)]">{item.meaningRu}</p>
                 {item.example && item.example !== item.phrase && (
-                  <p className="text-xs text-[#6B6860] leading-relaxed">{item.example}</p>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{item.example}</p>
                 )}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => onToggleStatus(item.id)}
-                  className={`inline-flex items-center gap-1.5 text-xs font-medium px-3.5 py-2 rounded-xl border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
                     item.status === 'active'
-                      ? 'bg-[#EDF4F0] border-[#CFE3D8] text-[#2F5D4A]'
-                      : 'bg-[#FAF9F6] border-[#E6E2D9] text-[#5A574F] hover:text-[#1C1B18]'
+                      ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" />
@@ -208,7 +207,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
                 <button
                   onClick={() => onRemove(item.id)}
-                  className="p-2 rounded-xl text-[#9B968B] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                   title="Удалить"
                 >
                   <Trash2 className="w-4 h-4" />

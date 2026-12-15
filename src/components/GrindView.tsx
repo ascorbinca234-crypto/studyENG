@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Eye,
-  Flame,
   Mic,
   MicOff,
   Pause,
@@ -33,11 +32,13 @@ import {
   SpeechRecognitionHandle,
   startEnglishListening,
 } from '../services/speech';
+import { renderPattern } from '../utils/format';
 
 interface GrindViewProps {
   speechRate: number;
   currentMonth: number;
   initialTopic?: 'month' | 'all' | Category;
+  initialMinutes?: number;
   srsMap: Record<string, SRSCardState>;
   onRecordSRSReview: (itemId: string, rating: SRSRating) => void;
   isPhraseSaved: (phrase: string) => boolean;
@@ -46,7 +47,7 @@ interface GrindViewProps {
   onStartScenario: (scenario: Scenario) => void;
 }
 
-type DurationChoice = 10 | 20 | 30 | 0; // 0 = unlimited
+type DurationChoice = 10 | 15 | 30 | 0; // 0 = unlimited
 type DrillKind = 'study' | 'quiz' | 'recall';
 
 interface DrillTask {
@@ -58,10 +59,15 @@ interface DrillTask {
 const TOPICS: ('month' | 'all' | Category)[] = ['month', 'all', 'core', 'science', 'life', 'work', 'content'];
 const DURATIONS: { value: DurationChoice; label: string; sub: string }[] = [
   { value: 10, label: '10 мин', sub: 'Бодрый спринт' },
-  { value: 20, label: '20 мин', sub: 'Оптимальный блок' },
+  { value: 15, label: '15 мин', sub: 'Оптимальный блок' },
   { value: 30, label: '30 мин', sub: 'Глубокая прокачка' },
-  { value: 0, label: 'Безлимит', sub: 'Пока есть силы' },
+  { value: 0, label: 'Безлимит', sub: 'В своём темпе' },
 ];
+
+function normalizeDuration(min?: number): DurationChoice {
+  if (min === 10 || min === 15 || min === 30 || min === 0) return min;
+  return 15;
+}
 
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -83,7 +89,6 @@ function buildSmartQueue(
 
   for (let i = 0; i < ordered.length; i += 3) {
     const batch = ordered.slice(i, i + 3);
-    // Only show Stage 1 (Study) for brand-new items; already-seen items jump straight to active drills!
     for (const item of batch) {
       const level = getMasteryLevel(srsMap[item.id], now);
       if (level === 'new') {
@@ -105,6 +110,7 @@ export const GrindView: React.FC<GrindViewProps> = ({
   speechRate,
   currentMonth,
   initialTopic = 'month',
+  initialMinutes = 15,
   srsMap,
   onRecordSRSReview,
   isPhraseSaved,
@@ -114,10 +120,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
 }) => {
   const [topic, setTopic] = useState<'month' | 'all' | Category>(initialTopic);
   const [coreGroup, setCoreGroup] = useState<string>('all');
-  const [durationMin, setDurationMin] = useState<DurationChoice>(20);
+  const [durationMin, setDurationMin] = useState<DurationChoice>(normalizeDuration(initialMinutes));
   const [useSRSOrder, setUseSRSOrder] = useState(true);
 
-  // Session runtime state
   const [phase, setPhase] = useState<'setup' | 'active' | 'summary'>('setup');
   const [paused, setPaused] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -127,7 +132,6 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const [repeatCount, setRepeatCount] = useState(0);
   const [reviewedCount, setReviewedCount] = useState(0);
 
-  // Per-task interactive state
   const [quizPick, setQuizPick] = useState<string | null>(null);
   const [recallInput, setRecallInput] = useState('');
   const [recallRevealed, setRecallRevealed] = useState(false);
@@ -152,7 +156,6 @@ export const GrindView: React.FC<GrindViewProps> = ({
     return byTopic;
   }, [topic, coreGroup, currentMonth, srsMap]);
 
-  // Live timer
   useEffect(() => {
     if (phase !== 'active' || paused) return;
     const id = window.setInterval(() => {
@@ -250,25 +253,21 @@ export const GrindView: React.FC<GrindViewProps> = ({
   if (phase === 'setup') {
     const now = Date.now();
     return (
-      <div className="space-y-6 pb-6">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2F5D4A] bg-[#EDF4F0] px-3 py-1 rounded-full mb-3">
-            <Flame className="w-3.5 h-3.5" />
-            Длительные занятия • Умное повторение (SRS)
-          </div>
-          <h1 className="font-editorial text-3xl sm:text-4xl font-medium text-[#1C1B18]">
+      <div className="space-y-5 pb-6">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
             Режим Интенсива
           </h1>
-          <p className="text-sm text-[#6B6860] mt-1.5 max-w-2xl leading-relaxed">
-            Алгоритм интервального повторения сам поднимает наверх то, что пора освежить сегодня, и подмешивает новые конструкции. Уже знакомые карточки сразу идут в активную практику без лишнего чтения.
+          <p className="text-sm text-[var(--text-secondary)] max-w-2xl">
+            Спокойная сессия по кругу: новая конструкция → быстрый тест → перевод вслух. Умное повторение само поднимет нужное.
           </p>
         </div>
 
-        <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 space-y-7 shadow-[0_2px_16px_rgba(28,27,24,0.03)]">
+        <div className="card-surface rounded-2xl p-5 sm:p-6 space-y-6">
           {/* 1. Topic */}
           <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#6B6860] block">
-              1. Что качаем сегодня?
+            <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] block">
+              1. Тема тренировки
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {TOPICS.map((t) => {
@@ -287,9 +286,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 ).length;
                 const title =
                   t === 'month'
-                    ? `Текущий месяц: М${currentMonth}`
+                    ? `План: Месяц ${currentMonth}`
                     : t === 'all'
-                    ? 'Всё подряд (микс)'
+                    ? 'Все темы (микс)'
                     : CATEGORY_INFO[t].label;
 
                 return (
@@ -299,23 +298,31 @@ export const GrindView: React.FC<GrindViewProps> = ({
                       setTopic(t);
                       setCoreGroup('all');
                     }}
-                    className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                       selected
-                        ? 'bg-[#EDF4F0]/70 border-[#2F5D4A] ring-1 ring-[#2F5D4A]/20'
-                        : 'bg-[#FAF9F6] border-[#EAE7E1] hover:border-[#CFCAC0]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-1 ring-[var(--accent)]/20'
+                        : 'bg-[var(--bg-muted)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#1C1B18]">{title}</span>
-                      <span className="text-[11px] text-[#6B6860]">{itemsInTopic.length}</span>
+                      <span
+                        className={`text-sm font-semibold ${
+                          selected ? 'text-[var(--accent-text)]' : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {title}
+                      </span>
+                      <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {itemsInTopic.length}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1.5 text-[11px]">
                       {dueInTopic > 0 && (
-                        <span className="font-medium text-[#7D5A1C] bg-[#FDF8EE] px-2 py-0.5 rounded-md">
-                          К повтору: {dueInTopic}
+                        <span className="font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded-md tabular-nums">
+                          Повтор: {dueInTopic}
                         </span>
                       )}
-                      <span className="text-[#6B6860]">Новых: {newInTopic}</span>
+                      <span className="text-[var(--text-muted)] tabular-nums">Новых: {newInTopic}</span>
                     </div>
                   </button>
                 );
@@ -323,9 +330,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
             </div>
 
             {topic === 'core' && (
-              <div className="pt-2 space-y-2">
-                <div className="text-[11px] font-medium text-[#6B6860]">
-                  Уточнить блок внутри «Разговорного клея» (или качать все 90):
+              <div className="pt-1 space-y-2">
+                <div className="text-xs font-medium text-[var(--text-muted)]">
+                  Уточнить блок внутри «Разговорного клея»:
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -333,8 +340,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
                     onClick={() => setCoreGroup('all')}
                     className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                       coreGroup === 'all'
-                        ? 'bg-[#2F5D4A] text-white'
-                        : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Все 90 фраз
@@ -346,8 +353,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
                       onClick={() => setCoreGroup(grp)}
                       className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                         coreGroup === grp
-                          ? 'bg-[#2F5D4A] text-white'
-                          : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {grp}
@@ -360,8 +367,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
 
           {/* 2. Duration */}
           <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#6B6860] block">
-              2. Сколько занимаемся?
+            <label className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] block">
+              2. Длительность
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {DURATIONS.map((d) => {
@@ -370,69 +377,38 @@ export const GrindView: React.FC<GrindViewProps> = ({
                   <button
                     key={d.value}
                     onClick={() => setDurationMin(d.value)}
-                    className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                    className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                       selected
-                        ? 'bg-[#1C1B18] border-[#1C1B18] text-white'
-                        : 'bg-[#FAF9F6] border-[#EAE7E1] text-[#1C1B18] hover:border-[#CFCAC0]'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-1 ring-[var(--accent)]/20'
+                        : 'bg-[var(--bg-muted)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <div className="text-base font-semibold">{d.label}</div>
-                    <div className={`text-xs mt-0.5 ${selected ? 'text-white/75' : 'text-[#6B6860]'}`}>
-                      {d.sub}
+                    <div
+                      className={`text-sm font-bold ${
+                        selected ? 'text-[var(--accent-text)]' : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {d.label}
                     </div>
+                    <div className="text-xs text-[var(--text-muted)] mt-0.5">{d.sub}</div>
                   </button>
                 );
               })}
             </div>
-
-            {topic === 'core' && (
-              <div className="pt-2 space-y-2">
-                <div className="text-[11px] font-medium text-[#6B6860]">
-                  Уточнить блок внутри «Разговорного клея» (или качать все 90):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCoreGroup('all')}
-                    className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                      coreGroup === 'all'
-                        ? 'bg-[#2F5D4A] text-white'
-                        : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
-                    }`}
-                  >
-                    Все 90 фраз
-                  </button>
-                  {CORE_GROUPS.map((grp) => (
-                    <button
-                      type="button"
-                      key={grp}
-                      onClick={() => setCoreGroup(grp)}
-                      className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                        coreGroup === grp
-                          ? 'bg-[#2F5D4A] text-white'
-                          : 'bg-[#F2F0EA] text-[#5A574F] hover:text-[#1C1B18]'
-                      }`}
-                    >
-                      {grp}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* 3. Smart SRS Toggle */}
-          <label className="flex items-center justify-between gap-4 bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-4 cursor-pointer">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-white border border-[#EAE7E1] flex items-center justify-center shrink-0 mt-0.5">
-                <Brain className="w-4 h-4 text-[#2F5D4A]" />
+          <label className="flex items-center justify-between gap-4 bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-xl p-4 cursor-pointer">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
+                <Brain className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-[#1C1B18]">
+                <div className="text-sm font-semibold text-[var(--text-primary)]">
                   Умный порядок повторения (SRS)
                 </div>
-                <div className="text-xs text-[#6B6860] mt-0.5">
-                  Сначала забытые и карточки к повтору сегодня, затем новые, затем закрепление.
+                <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Сначала забытые и карточки на сегодня, затем новые конструкции.
                 </div>
               </div>
             </div>
@@ -440,18 +416,18 @@ export const GrindView: React.FC<GrindViewProps> = ({
               type="checkbox"
               checked={useSRSOrder}
               onChange={(e) => setUseSRSOrder(e.target.checked)}
-              className="w-4 h-4 accent-[#2F5D4A] cursor-pointer shrink-0"
+              className="w-4 h-4 accent-[var(--accent)] cursor-pointer shrink-0"
             />
           </label>
 
           {/* Start CTA */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
-            <div className="text-xs text-[#6B6860]">
-              Новые: Разбор → Тест → Перевод вслух. Повторение: сразу Тест → Перевод вслух.
+            <div className="text-xs text-[var(--text-muted)]">
+              Цикл из 3 фраз: знакомство → выбор в контексте → перевод вслух.
             </div>
             <button
               onClick={startSession}
-              className="inline-flex items-center justify-center gap-2 bg-[#2F5D4A] hover:bg-[#254C3C] text-white font-medium text-sm px-6 py-3.5 rounded-xl transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm px-6 py-3 rounded-xl transition-colors cursor-pointer shrink-0 whitespace-nowrap shadow-xs"
             >
               <Play className="w-4 h-4 fill-current" />
               Начать интенсив
@@ -472,43 +448,49 @@ export const GrindView: React.FC<GrindViewProps> = ({
 
     return (
       <div className="max-w-2xl mx-auto py-4">
-        <div className="bg-white border border-[#EAE7E1] rounded-3xl p-8 text-center space-y-6 shadow-[0_2px_16px_rgba(28,27,24,0.03)]">
-          <div className="w-14 h-14 rounded-2xl bg-[#EDF4F0] text-[#2F5D4A] flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-7 h-7" />
+        <div className="card-surface rounded-2xl p-8 text-center space-y-6">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-6 h-6" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="font-editorial text-3xl font-medium text-[#1C1B18]">Мощная сессия!</h2>
-            <p className="text-sm text-[#6B6860]">
-              Интервалы повторения обновлены: алгоритм сам напомнит, когда освежить каждую конструкцию.
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
+              Отличная сессия!
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Интервалы повторения обновлены — алгоритм сам напомнит, когда освежить фразы.
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-            <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-3.5">
-              <div className="text-xl font-semibold text-[#1C1B18]">{loggedMin} мин</div>
-              <div className="text-[11px] text-[#6B6860]">В фокусе</div>
+            <div className="bg-[var(--bg-muted)] rounded-xl p-3.5">
+              <div className="text-xl font-bold text-[var(--text-primary)] tabular-nums">{loggedMin} мин</div>
+              <div className="text-[11px] text-[var(--text-muted)]">В фокусе</div>
             </div>
-            <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-3.5">
-              <div className="text-xl font-semibold text-[#2F5D4A]">{reviewedCount || completedCount}</div>
-              <div className="text-[11px] text-[#6B6860]">Оценено в SRS</div>
+            <div className="bg-[var(--bg-muted)] rounded-xl p-3.5">
+              <div className="text-xl font-bold text-[var(--accent-text)] tabular-nums">
+                {reviewedCount || completedCount}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">Выполнено</div>
             </div>
-            <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-3.5">
-              <div className="text-xl font-semibold text-[#7D5A1C]">{repeatCount}</div>
-              <div className="text-[11px] text-[#6B6860]">На повтор</div>
+            <div className="bg-[var(--bg-muted)] rounded-xl p-3.5">
+              <div className="text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                {repeatCount}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">На повтор</div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               onClick={() => onStartScenario(matchingScenario)}
-              className="inline-flex items-center gap-2 text-sm font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
             >
-              Закрепить в диалоге: {matchingScenario.title} →
+              Закрепить в диалоге →
             </button>
             <button
               onClick={() => setPhase('setup')}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6B6860] hover:text-[#1C1B18] px-4 py-2.5 rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-4 py-2.5 rounded-xl cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Новый интенсив
@@ -523,44 +505,46 @@ export const GrindView: React.FC<GrindViewProps> = ({
   const currentTask = queue[taskIdx];
   if (!currentTask) return null;
 
+  const nextTask = queue[taskIdx + 1];
   const remainingSec = durationMin > 0 ? Math.max(0, durationMin * 60 - elapsedSec) : elapsedSec;
   const progressPct = durationMin > 0 ? Math.min(100, (elapsedSec / (durationMin * 60)) * 100) : 100;
 
   const cardState = srsMap[currentTask.item.id];
   const srsBadge = formatCardStatusBadge(cardState);
+  const isSaved = isPhraseSaved(currentTask.item.pattern);
 
   const stageMeta: Record<DrillKind, { label: string; color: string }> = {
-    study: { label: 'Этап 1 • Новая конструкция', color: 'text-[#3B4B7C] bg-[#EEF1FA]' },
-    quiz: { label: 'Этап 2 • Реакция в контексте', color: 'text-[#7D5A1C] bg-[#FDF8EE]' },
-    recall: { label: 'Этап 3 • Скажи сам(а) на английском', color: 'text-[#2F5D4A] bg-[#EDF4F0]' },
+    study: { label: 'Шаг 1 · Новая конструкция', color: 'text-[var(--accent-text)] bg-[var(--accent-soft)]' },
+    quiz: { label: 'Шаг 2 · Выбор в контексте', color: 'text-amber-700 dark:text-amber-300 bg-amber-500/15' },
+    recall: { label: 'Шаг 3 · Скажи сам(а)', color: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/15' },
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 pb-6">
+    <div className="max-w-2xl mx-auto space-y-4 pb-6">
       {/* Top Timer & Controls Bar */}
-      <div className="bg-white border border-[#EAE7E1] rounded-2xl p-4 space-y-3">
+      <div className="card-surface rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-mono text-sm font-semibold text-[#1C1B18] bg-[#FAF9F6] border border-[#EAE7E1] px-3 py-1 rounded-xl">
-              <Clock className="w-3.5 h-3.5 text-[#2F5D4A]" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)] bg-[var(--bg-muted)] px-3 py-1 rounded-xl tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
               {formatTime(remainingSec)}
             </span>
-            <span className="text-xs text-[#6B6860]">
-              Выполнено: <strong className="text-[#1C1B18]">{completedCount}</strong>
+            <span className="text-xs text-[var(--text-muted)] tabular-nums">
+              Готово: <strong className="text-[var(--text-primary)]">{completedCount}</strong>
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPaused((p) => !p)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-[#F5F3EE] px-3 py-1.5 rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] px-3 py-1.5 rounded-xl cursor-pointer whitespace-nowrap"
             >
               {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
               {paused ? 'Продолжить' : 'Пауза'}
             </button>
             <button
               onClick={finishEarly}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#6B6860] hover:text-rose-700 bg-white border border-[#EAE7E1] hover:border-rose-200 px-3 py-1.5 rounded-xl cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-rose-600 dark:hover:text-rose-400 bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-rose-400/50 px-3 py-1.5 rounded-xl cursor-pointer whitespace-nowrap"
             >
               <Square className="w-3 h-3 fill-current" />
               Завершить
@@ -569,9 +553,9 @@ export const GrindView: React.FC<GrindViewProps> = ({
         </div>
 
         {durationMin > 0 && (
-          <div className="h-1.5 bg-[#F2F0EA] rounded-full overflow-hidden">
+          <div className="h-1.5 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#2F5D4A] transition-all duration-500"
+              className="h-full bg-[var(--accent)] transition-all duration-500 rounded-full"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -579,74 +563,75 @@ export const GrindView: React.FC<GrindViewProps> = ({
       </div>
 
       {/* Active Drill Card */}
-      <div className="bg-white border border-[#EAE7E1] rounded-3xl p-6 sm:p-8 shadow-[0_2px_16px_rgba(28,27,24,0.03)] space-y-6">
+      <div className="card-surface rounded-2xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className={`text-xs font-medium px-3 py-1 rounded-full ${stageMeta[currentTask.kind].color}`}>
+          <span className={`text-xs font-semibold px-3 py-1 rounded-lg ${stageMeta[currentTask.kind].color}`}>
             {stageMeta[currentTask.kind].label}
           </span>
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#7D786E]">{CATEGORY_INFO[currentTask.item.category].shortLabel}</span>
-            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#F5F3EE] text-[#5A574F]">
+            <span className="text-[var(--text-muted)]">
+              {CATEGORY_INFO[currentTask.item.category].shortLabel}
+            </span>
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
               {srsBadge.label}
             </span>
+            <button
+              onClick={() => onSavePhrase(currentTask.item)}
+              disabled={isSaved}
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                isSaved
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+              title={isSaved ? 'В словаре' : 'Сохранить в словарь'}
+            >
+              {isSaved ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
 
         {/* STAGE 1: STUDY CONSTRUCTION */}
         {currentTask.kind === 'study' && (
           <div className="space-y-5">
-            <div className="text-xs text-[#6B6860] bg-[#FAF9F6] border border-[#EFECE6] rounded-xl px-3.5 py-2.5">
-              <strong className="text-[#1C1B18]">Ситуация:</strong> {currentTask.item.whenToUseRu}
+            <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-muted)] rounded-xl px-3.5 py-2.5">
+              <strong className="text-[var(--text-primary)]">Ситуация:</strong>{' '}
+              {currentTask.item.whenToUseRu}
             </div>
 
-            <div className="space-y-2">
-              <h2 className="font-editorial text-2xl sm:text-3xl font-medium text-[#1C1B18] leading-snug">
-                {currentTask.item.pattern}
+            <div className="space-y-2 py-1">
+              <h2 className="font-display text-2xl sm:text-[28px] font-bold text-[var(--text-primary)] leading-snug tracking-tight">
+                {renderPattern(currentTask.item.pattern)}
               </h2>
-              <p className="text-sm font-medium text-[#2F5D4A]">{currentTask.item.meaningRu}</p>
+              <p className="text-base font-medium text-[var(--accent-text)]">
+                {currentTask.item.meaningRu}
+              </p>
             </div>
 
-            <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-2xl p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] uppercase tracking-wider text-[#9B968B]">
+            <div className="bg-[var(--bg-muted)] rounded-xl p-4 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   Прослушай и повтори вслух
                 </span>
                 <button
                   onClick={() => speakEnglish(currentTask.item.example, speechRate)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2F5D4A] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] bg-[var(--accent-soft)] hover:opacity-85 px-2.5 py-1 rounded-lg cursor-pointer"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                  Озвучить
+                  Слушать
                 </button>
               </div>
-              <p className="text-sm sm:text-[15px] text-[#1C1B18] leading-relaxed">
+              <p className="text-sm sm:text-[15px] font-medium text-[var(--text-primary)] leading-relaxed">
                 {currentTask.item.example}
               </p>
-              <p className="text-xs text-[#6B6860]">{currentTask.item.exampleRu}</p>
+              <p className="text-xs text-[var(--text-secondary)]">{currentTask.item.exampleRu}</p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <button
-                onClick={() => onSavePhrase(currentTask.item)}
-                disabled={isPhraseSaved(currentTask.item.pattern)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-[#F5F3EE] px-3.5 py-2.5 rounded-xl cursor-pointer disabled:opacity-60"
-              >
-                {isPhraseSaved(currentTask.item.pattern) ? (
-                  <>
-                    <BookmarkCheck className="w-3.5 h-3.5 text-[#2F5D4A]" /> В словаре
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="w-3.5 h-3.5" /> Сохранить
-                  </>
-                )}
-              </button>
-
+            <div className="flex justify-end pt-1">
               <button
                 onClick={() => advanceTask()}
-                className="inline-flex items-center gap-1.5 text-sm font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-5 py-2.5 rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-5 py-2.5 rounded-xl cursor-pointer transition-colors"
               >
-                Понял(а), к практике
+                {nextTask?.kind === 'study' ? 'Следующая конструкция' : 'Перейти к практике'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -657,21 +642,29 @@ export const GrindView: React.FC<GrindViewProps> = ({
         {currentTask.kind === 'quiz' && currentTask.options && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <p className="font-editorial text-2xl text-[#1C1B18] leading-snug">
+              <p className="font-display text-2xl font-bold text-[var(--text-primary)] leading-snug">
                 {currentTask.item.quizSentence}
               </p>
-              <p className="text-xs text-[#6B6860]">Смысл: {currentTask.item.meaningRu}</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Смысл: {currentTask.item.meaningRu}
+              </p>
             </div>
 
             <div className="space-y-2.5">
               {currentTask.options.map((opt) => {
                 const picked = quizPick === opt;
                 const correct = opt === currentTask.item.quizAnswer;
-                let cls = 'bg-[#FAF9F6] hover:bg-[#F2F0EA] border-[#E8E4DC] text-[#1C1B18]';
+                let cls =
+                  'bg-[var(--bg-muted)] hover:bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--text-primary)]';
                 if (quizPick) {
-                  if (correct) cls = 'bg-[#EDF4F0] border-[#2F5D4A] text-[#1F4233] font-medium';
-                  else if (picked) cls = 'bg-rose-50 border-rose-300 text-rose-800';
-                  else cls = 'bg-[#FAF9F6] border-[#EFECE6] text-[#9B968B]';
+                  if (correct)
+                    cls =
+                      'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold';
+                  else if (picked)
+                    cls = 'bg-rose-500/15 border-rose-500/50 text-rose-700 dark:text-rose-300';
+                  else
+                    cls =
+                      'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-muted)] opacity-60';
                 }
                 return (
                   <button
@@ -694,17 +687,17 @@ export const GrindView: React.FC<GrindViewProps> = ({
             </div>
 
             {quizPick && (
-              <div className="flex items-center justify-between pt-2 border-t border-[#F2F0EA]">
-                <span className="text-xs text-[#6B6860]">
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                <span className="text-xs text-[var(--text-secondary)]">
                   {quizPick === currentTask.item.quizAnswer
                     ? 'Отлично, конструкция села!'
-                    : `Верно: «${currentTask.item.quizAnswer}» — SRS запланировал повтор.`}
+                    : `Верно: «${currentTask.item.quizAnswer}» — вернём на повтор.`}
                 </span>
                 <button
                   onClick={() =>
                     advanceTask(quizPick === currentTask.item.quizAnswer ? undefined : currentTask.item)
                   }
-                  className="inline-flex items-center gap-1.5 text-sm font-medium bg-[#1C1B18] hover:bg-[#33312C] text-white px-4 py-2 rounded-xl cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-4 py-2 rounded-xl cursor-pointer shrink-0"
                 >
                   Дальше
                   <ArrowRight className="w-4 h-4" />
@@ -718,10 +711,10 @@ export const GrindView: React.FC<GrindViewProps> = ({
         {currentTask.kind === 'recall' && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <div className="text-xs text-[#6B6860]">
-                Как бы ты сказал(а) это по-английски? ({currentTask.item.whenToUseRu})
+              <div className="text-xs text-[var(--text-secondary)]">
+                Скажи это по-английски ({currentTask.item.whenToUseRu}):
               </div>
-              <p className="font-editorial text-2xl text-[#1C1B18] leading-snug">
+              <p className="font-display text-2xl font-bold text-[var(--text-primary)] leading-snug">
                 «{currentTask.item.exampleRu}»
               </p>
             </div>
@@ -733,8 +726,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
                   onClick={toggleMic}
                   className={`p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                     isListening
-                      ? 'bg-rose-50 border-rose-300 text-rose-600 animate-pulse'
-                      : 'bg-[#FAF9F6] border-[#E5E1D8] text-[#5A574F] hover:text-[#1C1B18]'
+                      ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 animate-pulse'
+                      : 'bg-[var(--bg-muted)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                   title="Проговорить ответ вслух"
                 >
@@ -745,8 +738,8 @@ export const GrindView: React.FC<GrindViewProps> = ({
                 type="text"
                 value={recallInput}
                 onChange={(e) => setRecallInput(e.target.value)}
-                placeholder="Наговори в микрофон, напиши или просто скажи вслух..."
-                className="flex-1 bg-[#FAF9F6] border border-[#E5E1D8] focus:border-[#2F5D4A] focus:outline-none rounded-xl px-4 py-2.5 text-sm"
+                placeholder="Наговори в микрофон, напиши или скажи вслух..."
+                className="flex-1 bg-[var(--bg-muted)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -756,62 +749,68 @@ export const GrindView: React.FC<GrindViewProps> = ({
                   setRecallRevealed(true);
                   speakEnglish(currentTask.item.example, speechRate);
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 text-sm font-medium bg-[#1C1B18] hover:bg-[#33312C] text-white py-3 rounded-xl cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 text-sm font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white py-3 rounded-xl cursor-pointer transition-colors"
               >
                 <Eye className="w-4 h-4" />
                 Проверить себя
               </button>
             ) : (
               <div className="space-y-4">
-                <div className="bg-[#FDF8EE] border border-[#EFE2C6] rounded-2xl p-4 space-y-1.5">
+                <div className="bg-[var(--bg-muted)] border border-[var(--border-subtle)] rounded-xl p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#7D5A1C]">
-                      Конструкция: {currentTask.item.pattern}
+                    <span className="text-xs font-semibold text-[var(--accent-text)]">
+                      {renderPattern(currentTask.item.pattern)}
                     </span>
                     <button
                       onClick={() => speakEnglish(currentTask.item.example, speechRate)}
-                      className="text-[#7D5A1C] hover:text-[#523A10] cursor-pointer shrink-0"
+                      className="p-1.5 rounded-lg text-[var(--accent-text)] hover:bg-[var(--accent-soft)] cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <p className="text-sm sm:text-[15px] font-medium text-[#1C1B18]">
+                  <p className="text-sm sm:text-[15px] font-medium text-[var(--text-primary)]">
                     “{currentTask.item.example}”
                   </p>
                 </div>
 
                 {/* 3-Tier SM-2 SRS Rating Buttons */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] text-[#7D786E] text-center">
-                    Насколько легко вспомнил(а)? Алгоритм подстроит следующий повтор:
+                <div className="space-y-2">
+                  <div className="text-xs text-[var(--text-muted)] text-center">
+                    Насколько легко вспомнил(а)?
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       onClick={() => handleRecallRate(currentTask.item, 'again')}
-                      className="flex flex-col items-center justify-center bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200 text-rose-900 py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-0.5 bg-[var(--bg-muted)] hover:bg-rose-500/10 border border-[var(--border-subtle)] hover:border-rose-400/50 py-2.5 px-2 rounded-xl transition-all cursor-pointer"
                     >
-                      <span className="text-xs sm:text-sm font-semibold">Снова</span>
-                      <span className="text-[11px] opacity-75">
+                      <span className="text-xs sm:text-sm font-semibold text-rose-600 dark:text-rose-400">
+                        Снова
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
                         {previewIntervalLabel(cardState, currentTask.item.id, 'again')}
                       </span>
                     </button>
 
                     <button
                       onClick={() => handleRecallRate(currentTask.item, 'good')}
-                      className="flex flex-col items-center justify-center bg-[#EDF4F0] hover:bg-[#DFECE4] border border-[#C6DFD1] text-[#1F4233] py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-0.5 bg-[var(--bg-muted)] hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] py-2.5 px-2 rounded-xl transition-all cursor-pointer"
                     >
-                      <span className="text-xs sm:text-sm font-semibold">Вспомнил</span>
-                      <span className="text-[11px] opacity-80">
+                      <span className="text-xs sm:text-sm font-semibold text-[var(--accent-text)]">
+                        Вспомнил
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
                         {previewIntervalLabel(cardState, currentTask.item.id, 'good')}
                       </span>
                     </button>
 
                     <button
                       onClick={() => handleRecallRate(currentTask.item, 'easy')}
-                      className="flex flex-col items-center justify-center bg-[#2F5D4A] hover:bg-[#254C3C] text-white py-2.5 px-2 rounded-xl transition-colors cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-0.5 bg-[var(--bg-muted)] hover:bg-emerald-500/10 border border-[var(--border-subtle)] hover:border-emerald-500/50 py-2.5 px-2 rounded-xl transition-all cursor-pointer"
                     >
-                      <span className="text-xs sm:text-sm font-semibold">На автомате</span>
-                      <span className="text-[11px] text-white/80">
+                      <span className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                        На автомате
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">
                         {previewIntervalLabel(cardState, currentTask.item.id, 'easy')}
                       </span>
                     </button>

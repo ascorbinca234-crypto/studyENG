@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Lightbulb,
   Loader2,
   Mic,
   MicOff,
@@ -49,8 +50,8 @@ const CATEGORY_LABELS: Record<'all' | Category, string> = {
   core: 'Разговорный клей',
   science: 'Наука и конференции',
   life: 'Живое общение',
-  work: 'Работа',
-  content: 'YouTube и общение',
+  work: 'Работа и созвоны',
+  content: 'YouTube и статьи',
 };
 
 export const RoleplayView: React.FC<RoleplayViewProps> = ({
@@ -73,6 +74,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
   const [isThinking, setIsThinking] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionHandle | null>(null);
@@ -80,7 +82,6 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
 
   const aiReady = isAIConfigured(settings);
 
-  // Initialize chat when scenario changes
   useEffect(() => {
     if (!activeScenario) return;
     const firstStep = activeScenario.steps[0];
@@ -98,6 +99,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     setAiError(null);
     setMicError(null);
     setRevealedHints({});
+    setShowSuggestions(false);
   }, [activeScenario]);
 
   useEffect(() => {
@@ -119,12 +121,8 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     }
 
     const handle = startEnglishListening({
-      onTranscript: (text) => {
-        setInput(text);
-      },
-      onEnd: () => {
-        setIsListening(false);
-      },
+      onTranscript: (text) => setInput(text),
+      onEnd: () => setIsListening(false),
       onError: (msg) => {
         setMicError(msg);
         setIsListening(false);
@@ -146,11 +144,11 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     setIsListening(false);
     setInput('');
     setAiError(null);
+    setShowSuggestions(false);
 
     const userMsgId = `u-${Date.now()}`;
     const currentStep = activeScenario.steps[Math.min(stepIndex, activeScenario.steps.length - 1)];
 
-    // Add user message immediately
     setMessages((prev) => [...prev, { id: userMsgId, role: 'user', text }]);
 
     const nextIndex = stepIndex + 1;
@@ -159,9 +157,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     if (aiReady) {
       setIsThinking(true);
       try {
-        const historyForAI = [
-          ...messages.map((m) => ({ role: m.role, text: m.text })),
-        ];
+        const historyForAI = [...messages.map((m) => ({ role: m.role, text: m.text }))];
         const aiResult = await generateAIRoleplayTurn({
           settings,
           scenarioPrompt: activeScenario.systemPrompt,
@@ -192,7 +188,6 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
             ? `ИИ не ответил (${err.message}) — продолжил в локальном режиме.`
             : 'ИИ временно недоступен — продолжил в локальном режиме.'
         );
-        // Seamless offline fallback
         applyOfflineNextTurn(userMsgId, text, currentStep, nextIndex, activeScenario);
       } finally {
         setIsThinking(false);
@@ -237,35 +232,41 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     }
   };
 
-  // Scenario List View
+  // ==================== SCENARIO LIST VIEW ====================
   if (!activeScenario) {
     const monthScenarios = SCENARIOS.filter((s) => s.month === currentMonth);
     const baseList = scope === 'month' ? monthScenarios : SCENARIOS;
     const filtered = filter === 'all' ? baseList : baseList.filter((s) => s.category === filter);
 
     return (
-      <div className="space-y-6 pb-6">
+      <div className="space-y-5 pb-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Спаси ситуацию</h1>
-            <p className="text-sm text-[#6B6860] mt-1">
-              Живые мини-диалоги на 2–3 минуты. Отвечай как можешь — в конце получишь апгрейд от носителя.
+          <div className="space-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              Живые диалоги
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Мини-ситуации на 2–3 минуты. Отвечай как можешь — сразу получишь естественный вариант от носителя.
             </p>
           </div>
-          <div className="flex items-center gap-2 self-start flex-wrap">
-            <div className="inline-flex bg-[#F2F0EA] p-1 rounded-xl">
+          <div className="flex items-center gap-2 self-start flex-wrap shrink-0">
+            <div className="inline-flex bg-[var(--bg-subtle)] p-1 rounded-xl border border-[var(--border-subtle)]/70">
               <button
                 onClick={() => setScope('month')}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                  scope === 'month' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#6B6860] hover:text-[#1C1B18]'
+                className={`text-xs font-semibold px-3 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+                  scope === 'month'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Месяц {currentMonth} ({monthScenarios.length})
               </button>
               <button
                 onClick={() => setScope('all')}
-                className={`text-xs font-medium px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                  scope === 'all' ? 'bg-white text-[#1C1B18] shadow-xs' : 'text-[#6B6860] hover:text-[#1C1B18]'
+                className={`text-xs font-semibold px-3 py-1 rounded-lg transition-all cursor-pointer whitespace-nowrap tabular-nums ${
+                  scope === 'all'
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Все ({SCENARIOS.length})
@@ -273,24 +274,24 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
             </div>
             <button
               onClick={onOpenSettings}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A574F] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#2F5D4A]" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
               {aiReady ? 'ИИ-собеседник' : 'Офлайн'}
             </button>
           </div>
         </div>
 
         {/* Category Pills */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {(['all', 'science', 'life', 'work', 'content'] as const).map((cat) => (
             <button
               key={cat}
               onClick={() => setFilter(cat)}
-              className={`text-xs font-medium px-3.5 py-1.5 rounded-full transition-colors cursor-pointer ${
+              className={`text-xs font-medium px-3 py-1.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                 filter === cat
-                  ? 'bg-[#1C1B18] text-white'
-                  : 'bg-white border border-[#EAE7E1] text-[#6B6860] hover:text-[#1C1B18]'
+                  ? 'bg-[var(--accent)] text-white shadow-xs'
+                  : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {CATEGORY_LABELS[cat]}
@@ -299,39 +300,41 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
         </div>
 
         {/* Scenario Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {filtered.map((scenario) => (
             <button
               key={scenario.id}
               onClick={() => onSelectScenario(scenario)}
-              className="group text-left bg-white border border-[#EAE7E1] hover:border-[#2F5D4A]/40 rounded-2xl p-5 shadow-[0_1px_6px_rgba(28,27,24,0.02)] hover:shadow-[0_4px_16px_rgba(28,27,24,0.05)] transition-all cursor-pointer flex flex-col justify-between gap-4"
+              className="group text-left card-surface hover:border-[var(--accent-border)] rounded-2xl p-5 transition-all cursor-pointer flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-[#6B6860]">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-[#2F5D4A] bg-[#EDF4F0] px-2.5 py-0.5 rounded-md">
+                    <span className="font-semibold text-[var(--accent-text)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded-md">
                       {CATEGORY_LABELS[scenario.category]}
                     </span>
                     {scenario.month && (
-                      <span className="text-[11px] font-medium text-[#3B4B7C] bg-[#EEF1FA] px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-medium text-[var(--text-secondary)] bg-[var(--bg-subtle)] px-2 py-0.5 rounded-md">
                         М{scenario.month}
                       </span>
                     )}
                   </div>
-                  <span>~{scenario.durationMin} мин • {scenario.steps.length} реплики</span>
+                  <span className="text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                    ~{scenario.durationMin} мин
+                  </span>
                 </div>
-                <h3 className="text-base font-semibold text-[#1C1B18] group-hover:text-[#2F5D4A] transition-colors">
+                <h3 className="font-display text-base font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-text)] transition-colors">
                   {scenario.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-[#6B6860] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                   {scenario.subtitle}
                 </p>
               </div>
-              <div className="flex items-center justify-between pt-3 border-t border-[#F2F0EA] text-xs text-[#6B6860]">
-                <span>
-                  Собеседник: <strong className="font-medium text-[#1C1B18]">{scenario.partnerName}</strong> ({scenario.partnerRole})
+              <div className="flex items-center justify-between pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+                <span className="truncate pr-2">
+                  <strong className="font-medium text-[var(--text-primary)]">{scenario.partnerName}</strong> · {scenario.partnerRole}
                 </span>
-                <span className="font-medium text-[#2F5D4A] group-hover:translate-x-0.5 transition-transform">
+                <span className="font-semibold text-[var(--accent-text)] shrink-0">
                   Начать →
                 </span>
               </div>
@@ -342,35 +345,35 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
     );
   }
 
-  // Active Chat View
+  // ==================== ACTIVE CHAT VIEW ====================
   const currentSuggestions =
     !isDone && activeScenario.steps[stepIndex] ? activeScenario.steps[stepIndex].suggestions : [];
 
   const collectedUpgrades = messages.filter((m) => m.upgrade).map((m) => m.upgrade!);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-11rem)] sm:h-[calc(100vh-8.5rem)] max-h-[820px] bg-white border border-[#EAE7E1] rounded-2xl overflow-hidden shadow-[0_2px_16px_rgba(28,27,24,0.03)]">
+    <div className="flex flex-col min-h-[500px] max-h-[780px] card-surface rounded-2xl overflow-hidden">
       {/* Chat Header */}
-      <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] bg-[#FAF9F6]/60 flex items-center justify-between gap-3">
+      <div className="px-4 sm:px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-muted)]/60 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => onSelectScenario(null)}
-            className="p-2 -ml-2 rounded-xl hover:bg-[#EFECE6] text-[#5A574F] transition-colors cursor-pointer"
+            className="p-2 -ml-2 rounded-xl hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             title="К списку ситуаций"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-sm sm:text-base text-[#1C1B18] truncate">
+              <h2 className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] truncate">
                 {activeScenario.title}
               </h2>
-              <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#EDF4F0] text-[#2F5D4A]">
+              <span className="hidden sm:inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent-text)]">
                 {aiReady ? 'ИИ' : 'Офлайн'}
               </span>
             </div>
-            <p className="text-xs text-[#6B6860] truncate">
-              {activeScenario.partnerName} • {activeScenario.partnerRole}
+            <p className="text-xs text-[var(--text-muted)] truncate">
+              {activeScenario.partnerName} · {activeScenario.partnerRole}
             </p>
           </div>
         </div>
@@ -389,8 +392,9 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
             setStepIndex(0);
             setIsDone(false);
             setAiError(null);
+            setShowSuggestions(false);
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6860] hover:text-[#1C1B18] px-2.5 py-1.5 rounded-lg hover:bg-[#EFECE6] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Заново</span>
@@ -398,12 +402,13 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
       </div>
 
       {/* Context Banner */}
-      <div className="px-4 sm:px-6 py-2.5 bg-[#FAF9F6] border-b border-[#F2F0EA] text-xs text-[#6B6860]">
-        <strong className="font-medium text-[#1C1B18]">Контекст:</strong> {activeScenario.contextRu}
+      <div className="px-4 sm:px-6 py-2.5 bg-[var(--bg-muted)]/40 border-b border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+        <strong className="font-semibold text-[var(--text-primary)]">Контекст:</strong>{' '}
+        {activeScenario.contextRu}
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4">
         {messages.map((msg) => {
           const isPartner = msg.role === 'partner';
           const showRu = settings.showHintsByDefault || Boolean(revealedHints[msg.id]);
@@ -413,58 +418,58 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
               <div
                 className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   isPartner
-                    ? 'bg-[#F5F3EE] text-[#1C1B18] rounded-tl-sm'
-                    : 'bg-[#2F5D4A] text-white rounded-tr-sm'
+                    ? 'bg-[var(--bg-muted)] text-[var(--text-primary)] rounded-tl-sm border border-[var(--border-subtle)]'
+                    : 'bg-[var(--accent)] text-white rounded-tr-sm'
                 }`}
               >
                 <p>{msg.text}</p>
 
                 {isPartner && (
-                  <div className="mt-2.5 pt-2 border-t border-[#E6E2D9] flex flex-wrap items-center gap-3">
+                  <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => speakEnglish(msg.text, settings.speechRate)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5A574F] hover:text-[#1C1B18] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] cursor-pointer"
                     >
-                      <Volume2 className="w-3.5 h-3.5" />
+                      <Volume2 className="w-3 h-3 text-[var(--accent)]" />
                       Озвучить
                     </button>
                     <button
                       onClick={() => speakEnglish(msg.text, 0.78)}
-                      className="text-[11px] text-[#7D786E] hover:text-[#1C1B18] cursor-pointer"
+                      className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] cursor-pointer"
                     >
-                      Медленно
+                      0.8x
                     </button>
                     {msg.textRu && (
                       <button
                         onClick={() =>
                           setRevealedHints((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
                         }
-                        className="inline-flex items-center gap-1 text-[11px] text-[#7D786E] hover:text-[#1C1B18] ml-auto cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] ml-auto cursor-pointer"
                       >
                         {showRu ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        {showRu ? 'Скрыть перевод' : 'Перевод'}
+                        {showRu ? 'Скрыть' : 'Перевод'}
                       </button>
                     )}
                   </div>
                 )}
 
                 {isPartner && showRu && msg.textRu && (
-                  <p className="mt-2 text-xs text-[#6B6860] italic">{msg.textRu}</p>
+                  <p className="mt-2 text-xs text-[var(--text-secondary)] italic">{msg.textRu}</p>
                 )}
               </div>
 
-              {/* Gentle Native Upgrade Card */}
+              {/* Native Upgrade Card */}
               {msg.upgrade && (
-                <div className="max-w-[92%] sm:max-w-[82%] bg-[#FDF8EE] border border-[#EFE2C6] rounded-xl px-4 py-3 text-xs space-y-1.5">
+                <div className="max-w-[92%] sm:max-w-[82%] bg-amber-500/10 border border-amber-500/25 rounded-xl px-4 py-3 text-xs space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#7D5A1C] inline-flex items-center gap-1">
+                    <span className="font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
                       <Sparkles className="w-3.5 h-3.5" />
                       Как сказал бы носитель
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => speakEnglish(msg.upgrade!.nativeWay, settings.speechRate)}
-                        className="text-[#7D5A1C] hover:text-[#523A10] p-1 cursor-pointer"
+                        className="text-amber-700 dark:text-amber-300 hover:opacity-80 p-1 cursor-pointer"
                         title="Послушать"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
@@ -472,7 +477,7 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                       <button
                         onClick={() => onSaveUpgrade(msg.upgrade!, activeScenario.title)}
                         disabled={isPhraseSaved(msg.upgrade.nativeWay)}
-                        className="inline-flex items-center gap-1 font-medium text-[#7D5A1C] hover:text-[#523A10] disabled:opacity-60 cursor-pointer"
+                        className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300 hover:opacity-80 disabled:opacity-60 cursor-pointer"
                       >
                         {isPhraseSaved(msg.upgrade.nativeWay) ? (
                           <>
@@ -486,8 +491,10 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                       </button>
                     </div>
                   </div>
-                  <p className="text-sm font-medium text-[#1C1B18]">“{msg.upgrade.nativeWay}”</p>
-                  <p className="text-[#6B6860] leading-relaxed">{msg.upgrade.whyRu}</p>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    “{msg.upgrade.nativeWay}”
+                  </p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">{msg.upgrade.whyRu}</p>
                 </div>
               )}
             </div>
@@ -495,43 +502,43 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
         })}
 
         {isThinking && (
-          <div className="inline-flex items-center gap-2 text-xs text-[#6B6860] bg-[#F5F3EE] px-4 py-2.5 rounded-2xl">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2F5D4A]" />
+          <div className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] bg-[var(--bg-muted)] px-4 py-2.5 rounded-2xl">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
             {activeScenario.partnerName} печатает...
           </div>
         )}
 
         {aiError && (
-          <div className="text-xs text-[#7D5A1C] bg-[#FDF8EE] border border-[#EFE2C6] rounded-xl px-3.5 py-2">
+          <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3.5 py-2">
             {aiError}
           </div>
         )}
 
         {/* Completion Card */}
         {isDone && (
-          <div className="bg-[#EDF4F0] border border-[#D4E6DC] rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-2 text-[#2F5D4A] font-semibold text-sm">
+          <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-sm">
               <CheckCircle2 className="w-5 h-5" />
-              Ситуация пройдена! +{activeScenario.durationMin} минуты в копилку
+              Ситуация пройдена! +{activeScenario.durationMin} мин в прогресс
             </div>
-            <p className="text-xs text-[#455A50] leading-relaxed">
-              Ты провёл(а) живой мини-диалог и получил(а) {collectedUpgrades.length} разговорных апгрейда. Сохрани те, которые реально хочется использовать на работе или в поездках.
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Ты провёл(а) живой мини-диалог и получил(а) {collectedUpgrades.length} разговорных апгрейда. Сохрани те, что пригодятся.
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <button
                 onClick={() => onSelectScenario(null)}
-                className="text-xs font-medium bg-[#2F5D4A] hover:bg-[#254C3C] text-white px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                className="text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-4 py-2 rounded-xl transition-colors cursor-pointer"
               >
-                Выбрать другую ситуацию
+                Другая ситуация
               </button>
               <button
                 onClick={() => {
                   const others = SCENARIOS.filter((s) => s.id !== activeScenario.id);
                   onSelectScenario(others[Math.floor(Math.random() * others.length)]);
                 }}
-                className="text-xs font-medium bg-white border border-[#D4E6DC] text-[#2F5D4A] hover:bg-[#F7FBF9] px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                className="text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] px-4 py-2 rounded-xl transition-colors cursor-pointer"
               >
-                Ещё 2 минуты →
+                Случайный диалог →
               </button>
             </div>
           </div>
@@ -540,33 +547,41 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
         <div ref={chatEndRef} />
       </div>
 
-      {/* Input & Starter Chips */}
+      {/* Input & Collapsible Hints */}
       {!isDone && (
-        <div className="border-t border-[#EFECE6] bg-[#FAF9F6] px-4 sm:px-6 py-3.5 space-y-3">
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-muted)]/60 px-4 sm:px-6 py-3.5 space-y-3">
           {currentSuggestions.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="text-[11px] text-[#7D786E]">
-                Если ступор — выбери вариант или скажи по-своему:
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {currentSuggestions.map((s, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleSend(s.text)}
-                    disabled={isThinking}
-                    className="text-left text-xs bg-white hover:bg-[#EDF4F0] border border-[#E5E1D8] hover:border-[#2F5D4A]/40 rounded-xl px-3 py-2 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <span className="text-[10px] font-medium text-[#2F5D4A] block mb-0.5">
-                      {s.tag}
-                    </span>
-                    <span className="text-[#1C1B18]">{s.text}</span>
-                  </button>
-                ))}
-              </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowSuggestions((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-text)] hover:opacity-80 cursor-pointer"
+              >
+                <Lightbulb className="w-3.5 h-3.5" />
+                {showSuggestions ? 'Скрыть варианты ответа' : 'Нужна подсказка? Показать 3 варианта (A2–Native)'}
+              </button>
+
+              {showSuggestions && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {currentSuggestions.map((s, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleSend(s.text)}
+                      disabled={isThinking}
+                      className="text-left text-xs bg-[var(--bg-surface)] hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] hover:border-[var(--accent-border)] rounded-xl px-3 py-2.5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <span className="text-[10px] font-semibold text-[var(--accent-text)] block mb-1">
+                        {s.tag}
+                      </span>
+                      <span className="text-[var(--text-primary)] leading-snug block">{s.text}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {micError && <div className="text-xs text-rose-700">{micError}</div>}
+          {micError && <div className="text-xs text-rose-600 dark:text-rose-400">{micError}</div>}
 
           <form
             onSubmit={(e) => {
@@ -581,10 +596,10 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                 onClick={toggleMic}
                 className={`p-3 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                   isListening
-                    ? 'bg-rose-50 border-rose-300 text-rose-600 animate-pulse'
-                    : 'bg-white border-[#E5E1D8] text-[#5A574F] hover:text-[#1C1B18]'
+                    ? 'bg-rose-500/15 border-rose-400 text-rose-600 dark:text-rose-400 animate-pulse'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
-                title={isListening ? 'Остановить запись' : 'Ответить голосом на английском'}
+                title={isListening ? 'Остановить запись' : 'Ответить голосом'}
               >
                 {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               </button>
@@ -599,13 +614,13 @@ export const RoleplayView: React.FC<RoleplayViewProps> = ({
                   ? 'Слушаю... говори на английском'
                   : 'Ответь на английском (можно просто и с ошибками)...'
               }
-              className="flex-1 bg-white border border-[#E5E1D8] focus:border-[#2F5D4A] focus:outline-none rounded-xl px-4 py-2.5 text-sm text-[#1C1B18] placeholder:text-[#9B968B]"
+              className="flex-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
 
             <button
               type="submit"
               disabled={!input.trim() || isThinking}
-              className="p-3 rounded-xl bg-[#2F5D4A] hover:bg-[#254C3C] disabled:bg-[#CFCAC0] text-white transition-colors cursor-pointer shrink-0"
+              className="p-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white transition-colors cursor-pointer shrink-0"
               title="Отправить"
             >
               <Send className="w-4 h-4" />

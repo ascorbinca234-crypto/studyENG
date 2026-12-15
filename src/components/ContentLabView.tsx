@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { Bookmark, BookmarkCheck, FileText, Loader2, Sparkles, Volume2 } from 'lucide-react';
 import { AppSettings } from '../types';
 import { SAMPLE_TEXTS } from '../data/samples';
-import { ExtractedPhrase, extractPhrasesOffline, extractPhrasesWithAI, isAIConfigured } from '../services/ai';
+import {
+  ExtractedPhrase,
+  extractPhrasesOffline,
+  extractPhrasesWithAI,
+  isAIConfigured,
+} from '../services/ai';
 import { speakEnglish } from '../services/speech';
 
 interface ContentLabViewProps {
@@ -20,6 +25,7 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
   onLogSession,
   onOpenSettings,
 }) => {
+  const [activeSampleId, setActiveSampleId] = useState<string | null>(SAMPLE_TEXTS[0].id);
   const [text, setText] = useState(SAMPLE_TEXTS[0].text);
   const [results, setResults] = useState<ExtractedPhrase[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -59,65 +65,78 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className="space-y-5 pb-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-editorial text-3xl font-medium text-[#1C1B18]">Из моего контента</h1>
-          <p className="text-sm text-[#6B6860] mt-1">
-            Вставь кусок рабочего письма, статьи или субтитров YouTube — вытащим живые фразы без лишней воды.
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Разбор своего текста
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Вставь кусок письма, статьи или субтитров YouTube — вытащим живые фразы без лишней воды.
           </p>
         </div>
 
         <button
           onClick={onOpenSettings}
-          className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[#5A574F] bg-white border border-[#EAE7E1] hover:border-[#CFCAC0] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 self-start text-xs font-medium text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] px-3 py-1.5 rounded-xl transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <Sparkles className="w-3.5 h-3.5 text-[#2F5D4A]" />
-          {aiReady ? 'Умный ИИ-разбор активен' : 'Локальный режим (подключить ИИ)'}
+          <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+          {aiReady ? 'ИИ-разбор активен' : 'Подключить ИИ'}
         </button>
       </div>
 
       {/* Input Card */}
-      <div className="bg-white border border-[#EAE7E1] rounded-2xl p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[#6B6860] mr-1">Попробовать готовый отрывок:</span>
-          {SAMPLE_TEXTS.map((sample) => (
-            <button
-              key={sample.id}
-              onClick={() => {
-                setText(sample.text);
-                setResults([]);
-                setStatusNote(null);
-              }}
-              className="text-xs font-medium text-[#5A574F] hover:text-[#1C1B18] bg-[#F5F3EE] hover:bg-[#EAE7E1] px-3 py-1 rounded-full transition-colors cursor-pointer"
-            >
-              {sample.label}
-            </button>
-          ))}
+      <div className="card-surface rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-[var(--text-muted)] mr-1">Примеры:</span>
+          {SAMPLE_TEXTS.map((sample) => {
+            const active = activeSampleId === sample.id;
+            return (
+              <button
+                key={sample.id}
+                onClick={() => {
+                  setActiveSampleId(sample.id);
+                  setText(sample.text);
+                  setResults([]);
+                  setStatusNote(null);
+                }}
+                className={`text-xs font-medium px-3 py-1.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                }`}
+              >
+                {sample.label}
+              </button>
+            );
+          })}
         </div>
 
         <textarea
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActiveSampleId(null);
+          }}
           rows={5}
-          placeholder="Вставь сюда любой английский текст — сообщение из Slack, абзац статьи или субтитры с YouTube..."
-          className="w-full bg-[#FAF9F6] border border-[#E6E2D9] focus:border-[#2F5D4A] focus:outline-none rounded-xl p-4 text-sm text-[#1C1B18] leading-relaxed placeholder:text-[#9B968B] resize-y"
+          placeholder="Вставь сюда любой английский текст — сообщение из Slack, абзац статьи или субтитры..."
+          className="w-full bg-[var(--bg-muted)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none rounded-xl p-4 text-sm text-[var(--text-primary)] leading-relaxed placeholder:text-[var(--text-muted)] resize-y"
         />
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => speakEnglish(text, settings.speechRate)}
             disabled={!text.trim()}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6860] hover:text-[#1C1B18] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-subtle)] hover:bg-[var(--border-subtle)] px-3.5 py-2 rounded-xl disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Volume2 className="w-4 h-4" />
-            Прослушать весь текст
+            <Volume2 className="w-4 h-4 text-[var(--accent)]" />
+            Прослушать текст
           </button>
 
           <button
             onClick={handleAnalyze}
             disabled={!text.trim() || isLoading}
-            className="inline-flex items-center gap-2 bg-[#2F5D4A] hover:bg-[#254C3C] disabled:bg-[#CFCAC0] text-white text-sm font-medium px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             {isLoading ? (
               <>
@@ -127,73 +146,74 @@ export const ContentLabView: React.FC<ContentLabViewProps> = ({
             ) : (
               <>
                 <FileText className="w-4 h-4" />
-                Вытащить полезные фразы
+                Вытащить фразы
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Results */}
+      {/* Status */}
       {statusNote && (
-        <div className="text-xs text-[#6B6860] bg-[#F5F3EE] border border-[#EAE7E1] rounded-xl px-4 py-2.5">
+        <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-4 py-2.5">
           {statusNote}
         </div>
       )}
 
+      {/* Results */}
       {results.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {results.map((item, idx) => {
             const saved = isPhraseSaved(item.phrase);
             return (
               <div
                 key={`${item.phrase}-${idx}`}
-                className="bg-white border border-[#EAE7E1] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                className="card-surface rounded-2xl p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-editorial text-xl font-medium text-[#1C1B18]">
+                    <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
                       {item.phrase}
                     </h3>
                     <button
                       onClick={() => speakEnglish(item.phrase, settings.speechRate)}
-                      className="p-1.5 rounded-lg text-[#6B6860] hover:text-[#1C1B18] hover:bg-[#F5F3EE] cursor-pointer shrink-0"
+                      className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
                       title="Послушать"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <p className="text-sm font-medium text-[#2F5D4A]">{item.meaningRu}</p>
+                  <p className="text-sm font-medium text-[var(--accent-text)]">{item.meaningRu}</p>
 
                   {item.insteadOf && (
-                    <p className="text-xs text-[#7D786E]">
+                    <p className="text-xs text-[var(--text-muted)]">
                       Вместо: <span className="line-through">{item.insteadOf}</span>
                     </p>
                   )}
 
-                  <div className="bg-[#FAF9F6] border border-[#EFECE6] rounded-xl p-3 text-xs space-y-1">
-                    <p className="text-[#1C1B18] leading-relaxed">{item.example}</p>
-                    {item.exampleRu && <p className="text-[#6B6860]">{item.exampleRu}</p>}
+                  <div className="bg-[var(--bg-muted)] rounded-xl p-3 text-xs space-y-1">
+                    <p className="text-[var(--text-primary)] leading-relaxed">{item.example}</p>
+                    {item.exampleRu && <p className="text-[var(--text-secondary)]">{item.exampleRu}</p>}
                   </div>
                 </div>
 
                 <button
                   onClick={() => onSaveExtracted(item)}
                   disabled={saved}
-                  className={`inline-flex items-center justify-center gap-1.5 text-xs font-medium py-2 rounded-xl transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 text-xs font-semibold py-2 rounded-xl transition-colors cursor-pointer ${
                     saved
-                      ? 'bg-[#EDF4F0] text-[#2F5D4A]'
-                      : 'bg-[#1C1B18] hover:bg-[#33312C] text-white'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'bg-[var(--bg-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)]'
                   }`}
                 >
                   {saved ? (
                     <>
-                      <BookmarkCheck className="w-3.5 h-3.5" /> Сохранено в словарь
+                      <BookmarkCheck className="w-3.5 h-3.5" /> В словаре
                     </>
                   ) : (
                     <>
-                      <Bookmark className="w-3.5 h-3.5" /> В мой словарь
+                      <Bookmark className="w-3.5 h-3.5" /> Сохранить в словарь
                     </>
                   )}
                 </button>
